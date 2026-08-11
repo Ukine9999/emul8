@@ -1,129 +1,129 @@
-#include <Emul8/Api/CpuState.h>
+#include <Emul8/Api/Cpu/CpuState.h>
 
 namespace Emul8::Api
 {
-    std::uint64_t X64CpuState::GetRegister(X64Register registerId) const
+    std::uint64_t X64CpuState::GetRegister(EX64Register registerId) const
     {
         switch (registerId)
         {
-        case X64Register::Rax:
+        case EX64Register::RAX:
             return rax;
-        case X64Register::Rbx:
+        case EX64Register::RBX:
             return rbx;
-        case X64Register::Rcx:
+        case EX64Register::RCX:
             return rcx;
-        case X64Register::Rdx:
+        case EX64Register::RDX:
             return rdx;
-        case X64Register::Rsi:
+        case EX64Register::RSI:
             return rsi;
-        case X64Register::Rdi:
+        case EX64Register::RDI:
             return rdi;
-        case X64Register::Rbp:
+        case EX64Register::RBP:
             return rbp;
-        case X64Register::Rsp:
+        case EX64Register::RSP:
             return rsp;
-        case X64Register::R8:
+        case EX64Register::R8:
             return r8;
-        case X64Register::R9:
+        case EX64Register::R9:
             return r9;
-        case X64Register::R10:
+        case EX64Register::R10:
             return r10;
-        case X64Register::R11:
+        case EX64Register::R11:
             return r11;
-        case X64Register::R12:
+        case EX64Register::R12:
             return r12;
-        case X64Register::R13:
+        case EX64Register::R13:
             return r13;
-        case X64Register::R14:
+        case EX64Register::R14:
             return r14;
-        case X64Register::R15:
+        case EX64Register::R15:
             return r15;
-        case X64Register::Rip:
+        case EX64Register::RIP:
             return rip;
-        case X64Register::Rflags:
+        case EX64Register::RFLAGS:
             return rflags;
-        case X64Register::FsBase:
+        case EX64Register::FS_BASE:
             return fsBase;
-        case X64Register::GsBase:
+        case EX64Register::GS_BASE:
             return gsBase;
         }
 
         return 0;
     }
 
-    void X64CpuState::SetRegister(X64Register registerId, std::uint64_t value)
+    void X64CpuState::SetRegister(EX64Register registerId, std::uint64_t value)
     {
         switch (registerId)
         {
-        case X64Register::Rax:
+        case EX64Register::RAX:
             rax = value;
             return;
-        case X64Register::Rbx:
+        case EX64Register::RBX:
             rbx = value;
             return;
-        case X64Register::Rcx:
+        case EX64Register::RCX:
             rcx = value;
             return;
-        case X64Register::Rdx:
+        case EX64Register::RDX:
             rdx = value;
             return;
-        case X64Register::Rsi:
+        case EX64Register::RSI:
             rsi = value;
             return;
-        case X64Register::Rdi:
+        case EX64Register::RDI:
             rdi = value;
             return;
-        case X64Register::Rbp:
+        case EX64Register::RBP:
             rbp = value;
             return;
-        case X64Register::Rsp:
+        case EX64Register::RSP:
             rsp = value;
             return;
-        case X64Register::R8:
+        case EX64Register::R8:
             r8 = value;
             return;
-        case X64Register::R9:
+        case EX64Register::R9:
             r9 = value;
             return;
-        case X64Register::R10:
+        case EX64Register::R10:
             r10 = value;
             return;
-        case X64Register::R11:
+        case EX64Register::R11:
             r11 = value;
             return;
-        case X64Register::R12:
+        case EX64Register::R12:
             r12 = value;
             return;
-        case X64Register::R13:
+        case EX64Register::R13:
             r13 = value;
             return;
-        case X64Register::R14:
+        case EX64Register::R14:
             r14 = value;
             return;
-        case X64Register::R15:
+        case EX64Register::R15:
             r15 = value;
             return;
-        case X64Register::Rip:
+        case EX64Register::RIP:
             rip = value;
             return;
-        case X64Register::Rflags:
+        case EX64Register::RFLAGS:
             rflags = value;
             return;
-        case X64Register::FsBase:
+        case EX64Register::FS_BASE:
             fsBase = value;
             return;
-        case X64Register::GsBase:
+        case EX64Register::GS_BASE:
             gsBase = value;
             return;
         }
     }
 
-    const XmmValue& X64CpuState::GetVectorRegister(X64VectorRegister registerId) const
+    const XmmValue& X64CpuState::GetVectorRegister(EX64VectorRegister registerId) const
     {
         return xmm[static_cast<std::size_t>(registerId)];
     }
 
-    void X64CpuState::SetVectorRegister(X64VectorRegister registerId, const XmmValue& value)
+    void X64CpuState::SetVectorRegister(EX64VectorRegister registerId, const XmmValue& value)
     {
         xmm[static_cast<std::size_t>(registerId)] = value;
     }

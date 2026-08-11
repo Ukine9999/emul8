@@ -1,4 +1,4 @@
-#include <Emul8/Api/MemoryProfile.h>
+#include <Emul8/Api/Memory/MemoryProfile.h>
 
 #include <algorithm>
 #include <limits>
@@ -19,20 +19,20 @@ namespace Emul8::Api
 
     Result<void> MemoryProfileBuilder::AddReplacement(
         std::uint32_t priority,
-        GuestAddress address,
-        std::vector<Byte> bytes,
-        MirrorWriteMode writeMode,
-        std::optional<MemoryPermission> permissionOverride)
+        std::uint64_t address,
+        std::vector<std::byte> bytes,
+        EMirrorWriteMode writeMode,
+        std::optional<EMemoryPermission> permissionOverride)
     {
         if (bytes.empty())
-            return Result<void>::Failure(MakeError(ErrorCode::InvalidArgument, "A replacement range requires bytes", address));
+            return Result<void>::Failure(MakeError(EErrorCode::INVALID_ARGUMENT, "A replacement range requires bytes", address));
 
         auto targetRange = AddressRange(address, static_cast<std::uint64_t>(bytes.size()));
         if (!targetRange.IsValid())
-            return Result<void>::Failure(MakeError(ErrorCode::InvalidArgument, "Replacement range overflows guest address space", address));
+            return Result<void>::Failure(MakeError(EErrorCode::INVALID_ARGUMENT, "Replacement range overflows guest address space", address));
 
         auto binding = MemoryProfileBinding();
-        binding.kind = MemoryBindingKind::Replacement;
+        binding.kind = EMemoryBindingKind::REPLACEMENT;
         binding.targetRange = targetRange;
         binding.priority = priority;
         binding.writeMode = writeMode;
@@ -46,24 +46,24 @@ namespace Emul8::Api
         std::uint32_t priority,
         AddressRange targetRange,
         std::vector<SparseMemoryByte> bytes,
-        MirrorWriteMode writeMode,
-        std::optional<MemoryPermission> permissionOverride)
+        EMirrorWriteMode writeMode,
+        std::optional<EMemoryPermission> permissionOverride)
     {
         if (!targetRange.IsValid())
-            return Result<void>::Failure(MakeError(ErrorCode::InvalidArgument, "Sparse overlay range is invalid", targetRange.address));
+            return Result<void>::Failure(MakeError(EErrorCode::INVALID_ARGUMENT, "Sparse overlay range is invalid", targetRange.address));
 
         std::unordered_set<std::uint64_t> offsets;
         for (const SparseMemoryByte& byte : bytes)
         {
             if (byte.offset >= targetRange.size)
-                return Result<void>::Failure(MakeError(ErrorCode::InvalidArgument, "Sparse overlay byte is outside its range", targetRange.address));
+                return Result<void>::Failure(MakeError(EErrorCode::INVALID_ARGUMENT, "Sparse overlay byte is outside its range", targetRange.address));
 
             if (!offsets.insert(byte.offset).second)
-                return Result<void>::Failure(MakeError(ErrorCode::InvalidArgument, "Sparse overlay contains a duplicate byte offset", targetRange.address));
+                return Result<void>::Failure(MakeError(EErrorCode::INVALID_ARGUMENT, "Sparse overlay contains a duplicate byte offset", targetRange.address));
         }
 
         auto binding = MemoryProfileBinding();
-        binding.kind = MemoryBindingKind::SparseOverlay;
+        binding.kind = EMemoryBindingKind::SPARSE_OVERLAY;
         binding.targetRange = targetRange;
         binding.priority = priority;
         binding.writeMode = writeMode;
@@ -76,14 +76,14 @@ namespace Emul8::Api
     Result<void> MemoryProfileBuilder::AddCopyOnWrite(
         std::uint32_t priority,
         AddressRange targetRange,
-        MirrorWriteMode writeMode,
-        std::optional<MemoryPermission> permissionOverride)
+        EMirrorWriteMode writeMode,
+        std::optional<EMemoryPermission> permissionOverride)
     {
         if (!targetRange.IsValid())
-            return Result<void>::Failure(MakeError(ErrorCode::InvalidArgument, "Copy-on-write range is invalid", targetRange.address));
+            return Result<void>::Failure(MakeError(EErrorCode::INVALID_ARGUMENT, "Copy-on-write range is invalid", targetRange.address));
 
         auto binding = MemoryProfileBinding();
-        binding.kind = MemoryBindingKind::CopyOnWrite;
+        binding.kind = EMemoryBindingKind::COPY_ON_WRITE;
         binding.targetRange = targetRange;
         binding.priority = priority;
         binding.writeMode = writeMode;
@@ -96,21 +96,21 @@ namespace Emul8::Api
         std::uint32_t priority,
         AddressRange targetRange,
         std::shared_ptr<Spi::IMemoryProvider> provider,
-        GuestAddress sourceAddress,
-        MirrorWriteMode writeMode,
-        std::optional<MemoryPermission> permissionOverride)
+        std::uint64_t sourceAddress,
+        EMirrorWriteMode writeMode,
+        std::optional<EMemoryPermission> permissionOverride)
     {
         if (!targetRange.IsValid())
-            return Result<void>::Failure(MakeError(ErrorCode::InvalidArgument, "Alias range is invalid", targetRange.address));
+            return Result<void>::Failure(MakeError(EErrorCode::INVALID_ARGUMENT, "Alias range is invalid", targetRange.address));
 
         if (!provider)
-            return Result<void>::Failure(MakeError(ErrorCode::MissingComponent, "An alias range requires a memory provider", targetRange.address));
+            return Result<void>::Failure(MakeError(EErrorCode::MISSING_COMPONENT, "An alias range requires a memory provider", targetRange.address));
 
-        if (sourceAddress > std::numeric_limits<GuestAddress>::max() - (targetRange.size - 1))
-            return Result<void>::Failure(MakeError(ErrorCode::InvalidArgument, "Alias source range overflows guest address space", sourceAddress));
+        if (sourceAddress > std::numeric_limits<std::uint64_t>::max() - (targetRange.size - 1))
+            return Result<void>::Failure(MakeError(EErrorCode::INVALID_ARGUMENT, "Alias source range overflows guest address space", sourceAddress));
 
         auto binding = MemoryProfileBinding();
-        binding.kind = MemoryBindingKind::Alias;
+        binding.kind = EMemoryBindingKind::ALIAS;
         binding.targetRange = targetRange;
         binding.priority = priority;
         binding.writeMode = writeMode;
@@ -133,7 +133,7 @@ namespace Emul8::Api
                 if (binding.priority == otherBinding.priority && binding.targetRange.Overlaps(otherBinding.targetRange))
                 {
                     return Result<MemoryProfile>::Failure(
-                        MakeError(ErrorCode::InvalidArgument, "Equal-priority memory bindings overlap", binding.targetRange.address));
+                        MakeError(EErrorCode::INVALID_ARGUMENT, "Equal-priority memory bindings overlap", binding.targetRange.address));
                 }
             }
         }

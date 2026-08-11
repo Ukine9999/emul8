@@ -2,7 +2,7 @@
 
 #include <memory>
 
-#include <Emul8/Api/Invocation.h>
+#include <Emul8/Api/Execution/Invocation.h>
 
 namespace Emul8::Adapters::Unicorn
 {

@@ -25,15 +25,15 @@ namespace Emul8::Core
         }
     }
 
-    Api::Result<void> MemorySpace::AddLocalRange(Api::AddressRange range, Api::MemoryPermission permissions)
+    Api::Result<void> MemorySpace::AddLocalRange(Api::AddressRange range, Api::EMemoryPermission permissions)
     {
         if (!range.IsValid())
-            return Api::Result<void>::Failure(Api::MakeError(Api::ErrorCode::InvalidArgument, "Invocation-local range is invalid", range.address));
+            return Api::Result<void>::Failure(Api::MakeError(Api::EErrorCode::INVALID_ARGUMENT, "Invocation-local range is invalid", range.address));
 
-        if (permissions == Api::MemoryPermission::None)
+        if (permissions == Api::EMemoryPermission::NONE)
         {
             return Api::Result<void>::Failure(
-                Api::MakeError(Api::ErrorCode::InvalidArgument, "Invocation-local range requires a permission", range.address));
+                Api::MakeError(Api::EErrorCode::INVALID_ARGUMENT, "Invocation-local range requires a permission", range.address));
         }
 
         for (const LocalRange& localRange : m_localRanges)
@@ -41,7 +41,7 @@ namespace Emul8::Core
             if (localRange.range.Overlaps(range))
             {
                 return Api::Result<void>::Failure(
-                    Api::MakeError(Api::ErrorCode::InvalidArgument, "Invocation-local ranges overlap", range.address));
+                    Api::MakeError(Api::EErrorCode::INVALID_ARGUMENT, "Invocation-local ranges overlap", range.address));
             }
         }
 
@@ -53,47 +53,44 @@ namespace Emul8::Core
         return Api::Result<void>::Success();
     }
 
-    Api::Result<void> MemorySpace::CheckAccess(
-        Api::GuestAddress address,
-        std::uint64_t size,
-        Api::MemoryAccessType accessType) const
+    Api::Result<void> MemorySpace::CheckAccess(std::uint64_t address, std::uint64_t size, Api::EMemoryAccessType accessType) const
     {
         const Api::Result<void> rangeResult = ValidateRange(address, size);
         if (!rangeResult)
             return rangeResult;
 
-        const Api::MemoryPermission requiredPermission = RequiredPermission(accessType);
+        const Api::EMemoryPermission requiredPermission = RequiredPermission(accessType);
         for (std::uint64_t byteOffset = 0; byteOffset < size; ++byteOffset)
         {
-            const Api::GuestAddress byteAddress = address + byteOffset;
-            const Api::Result<Api::MemoryPermission> permissionResult = ResolvePermissions(byteAddress, 0, true, true);
+            const std::uint64_t byteAddress = address + byteOffset;
+            const Api::Result<Api::EMemoryPermission> permissionResult = ResolvePermissions(byteAddress, 0, true, true);
             if (!permissionResult)
                 return Api::Result<void>::Failure(permissionResult.Failure());
 
             if (!Api::HasPermission(permissionResult.Value(), requiredPermission))
             {
                 return Api::Result<void>::Failure(
-                    Api::MakeError(Api::ErrorCode::MemoryDenied, "The effective memory view denied the requested access", byteAddress));
+                    Api::MakeError(Api::EErrorCode::MEMORY_DENIED, "The effective memory view denied the requested access", byteAddress));
             }
         }
 
         return Api::Result<void>::Success();
     }
 
-    Api::Result<void> MemorySpace::ReadMemory(Api::GuestAddress address, std::span<Api::Byte> destination) const
+    Api::Result<void> MemorySpace::ReadMemory(std::uint64_t address, std::span<std::byte> destination) const
     {
         const Api::Result<void> rangeResult = ValidateRange(address, destination.size());
         if (!rangeResult)
             return rangeResult;
 
-        const Api::Result<void> accessResult = CheckAccess(address, destination.size(), Api::MemoryAccessType::Read);
+        const Api::Result<void> accessResult = CheckAccess(address, destination.size(), Api::EMemoryAccessType::READ);
         if (!accessResult)
             return accessResult;
 
         std::size_t byteIndex = 0;
         while (byteIndex < destination.size())
         {
-            const Api::GuestAddress byteAddress = address + byteIndex;
+            const std::uint64_t byteAddress = address + byteIndex;
             const Api::Result<ReadSource> sourceResult = ResolveReadSource(byteAddress, 0, true);
             if (!sourceResult)
                 return Api::Result<void>::Failure(sourceResult.Failure());
@@ -112,7 +109,7 @@ namespace Emul8::Core
                 ++byteCount;
             }
 
-            if (source.kind == ReadSourceKind::Provider)
+            if (source.kind == EReadSourceKind::PROVIDER)
             {
                 const Api::Result<void> readResult = source.provider->ReadMemory(
                     source.providerAddress,
@@ -126,7 +123,7 @@ namespace Emul8::Core
                 {
                     ReadSource byteSource = source;
                     byteSource.sourceOffset += sourceByteIndex;
-                    const Api::Result<Api::Byte> byteResult = ReadSourceByte(byteSource);
+                    const Api::Result<std::byte> byteResult = ReadSourceByte(byteSource);
                     if (!byteResult)
                         return Api::Result<void>::Failure(byteResult.Failure());
 
@@ -140,17 +137,17 @@ namespace Emul8::Core
         return Api::Result<void>::Success();
     }
 
-    Api::Result<void> MemorySpace::ReadBestEffort(Api::GuestAddress address, std::span<Api::Byte> destination) const
+    Api::Result<void> MemorySpace::ReadBestEffort(std::uint64_t address, std::span<std::byte> destination) const
     {
         const Api::Result<void> rangeResult = ValidateRange(address, destination.size());
         if (!rangeResult)
             return rangeResult;
 
-        std::fill(destination.begin(), destination.end(), Api::Byte());
+        std::fill(destination.begin(), destination.end(), std::byte());
         for (std::size_t byteIndex = 0; byteIndex < destination.size(); ++byteIndex)
         {
-            const Api::GuestAddress byteAddress = address + byteIndex;
-            const Api::Result<void> accessResult = CheckAccess(byteAddress, 1, Api::MemoryAccessType::Read);
+            const std::uint64_t byteAddress = address + byteIndex;
+            const Api::Result<void> accessResult = CheckAccess(byteAddress, 1, Api::EMemoryAccessType::READ);
             if (!accessResult)
                 continue;
 
@@ -158,7 +155,7 @@ namespace Emul8::Core
             if (!sourceResult)
                 continue;
 
-            const Api::Result<Api::Byte> byteResult = ReadSourceByte(sourceResult.Value());
+            const Api::Result<std::byte> byteResult = ReadSourceByte(sourceResult.Value());
             if (byteResult)
                 destination[byteIndex] = byteResult.Value();
         }
@@ -166,13 +163,13 @@ namespace Emul8::Core
         return Api::Result<void>::Success();
     }
 
-    Api::Result<void> MemorySpace::WriteGuestMemory(Api::GuestAddress address, std::span<const Api::Byte> source)
+    Api::Result<void> MemorySpace::WriteGuestMemory(std::uint64_t address, std::span<const std::byte> source)
     {
         const Api::Result<void> rangeResult = ValidateRange(address, source.size());
         if (!rangeResult)
             return rangeResult;
 
-        const Api::Result<void> accessResult = CheckAccess(address, source.size(), Api::MemoryAccessType::Write);
+        const Api::Result<void> accessResult = CheckAccess(address, source.size(), Api::EMemoryAccessType::WRITE);
         if (!accessResult)
             return accessResult;
 
@@ -194,23 +191,20 @@ namespace Emul8::Core
         return CommitLocalTargets(source, targets);
     }
 
-    Api::Result<void> MemorySpace::WriteMemory(
-        Api::GuestAddress address,
-        std::span<const Api::Byte> source,
-        Api::MirrorWriteMode writeMode)
+    Api::Result<void> MemorySpace::WriteMemory(std::uint64_t address, std::span<const std::byte> source, Api::EMirrorWriteMode writeMode)
     {
         const Api::Result<void> rangeResult = ValidateRange(address, source.size());
         if (!rangeResult)
             return rangeResult;
 
-        if (writeMode == Api::MirrorWriteMode::Deny)
+        if (writeMode == Api::EMirrorWriteMode::DENY)
         {
             return Api::Result<void>::Failure(
-                Api::MakeError(Api::ErrorCode::MemoryDenied, "The requested memory write was denied", address));
+                Api::MakeError(Api::EErrorCode::MEMORY_DENIED, "The requested memory write was denied", address));
         }
 
-        if (writeMode == Api::MirrorWriteMode::LocalOnly)
-            return PatchMemory(address, source, Api::MirrorWriteMode::LocalOnly);
+        if (writeMode == Api::EMirrorWriteMode::LOCAL_ONLY)
+            return PatchMemory(address, source, Api::EMirrorWriteMode::LOCAL_ONLY);
 
         std::vector<WriteTarget> targets;
         targets.reserve(source.size());
@@ -234,28 +228,25 @@ namespace Emul8::Core
         return CommitLocalTargets(source, targets);
     }
 
-    Api::Result<void> MemorySpace::PatchMemory(
-        Api::GuestAddress address,
-        std::span<const Api::Byte> source,
-        Api::MirrorWriteMode writeMode)
+    Api::Result<void> MemorySpace::PatchMemory(std::uint64_t address, std::span<const std::byte> source, Api::EMirrorWriteMode writeMode)
     {
         const Api::Result<void> rangeResult = ValidateRange(address, source.size());
         if (!rangeResult)
             return rangeResult;
 
-        if (writeMode == Api::MirrorWriteMode::Deny)
+        if (writeMode == Api::EMirrorWriteMode::DENY)
         {
             return Api::Result<void>::Failure(
-                Api::MakeError(Api::ErrorCode::MemoryDenied, "The requested memory patch was denied", address));
+                Api::MakeError(Api::EErrorCode::MEMORY_DENIED, "The requested memory patch was denied", address));
         }
 
-        const Api::Result<void> readAccessResult = CheckAccess(address, source.size(), Api::MemoryAccessType::Read);
+        const Api::Result<void> readAccessResult = CheckAccess(address, source.size(), Api::EMemoryAccessType::READ);
         if (!readAccessResult)
             return readAccessResult;
 
-        if (writeMode == Api::MirrorWriteMode::Forward)
+        if (writeMode == Api::EMirrorWriteMode::FORWARD)
         {
-            const Api::Result<void> forwardResult = WriteMemory(address, source, Api::MirrorWriteMode::Forward);
+            const Api::Result<void> forwardResult = WriteMemory(address, source, Api::EMirrorWriteMode::FORWARD);
             if (!forwardResult)
                 return forwardResult;
         }
@@ -266,9 +257,9 @@ namespace Emul8::Core
         return Api::Result<void>::Success();
     }
 
-    Api::Result<Api::MemoryRegion> MemorySpace::QueryRegion(Api::GuestAddress address) const
+    Api::Result<Api::MemoryRegion> MemorySpace::QueryRegion(std::uint64_t address) const
     {
-        const Api::Result<Api::MemoryPermission> permissionResult = ResolvePermissions(address, 0, true, true);
+        const Api::Result<Api::EMemoryPermission> permissionResult = ResolvePermissions(address, 0, true, true);
         if (!permissionResult)
             return Api::Result<Api::MemoryRegion>::Failure(permissionResult.Failure());
 
@@ -276,22 +267,22 @@ namespace Emul8::Core
             Api::MemoryRegion(Api::AddressRange(address, 1), permissionResult.Value()));
     }
 
-    Api::Result<void> MemorySpace::ValidateRange(Api::GuestAddress address, std::uint64_t size) const
+    Api::Result<void> MemorySpace::ValidateRange(std::uint64_t address, std::uint64_t size) const
     {
         if (size == 0)
             return Api::Result<void>::Success();
 
-        if (address > std::numeric_limits<Api::GuestAddress>::max() - (size - 1))
+        if (address > std::numeric_limits<std::uint64_t>::max() - (size - 1))
         {
             return Api::Result<void>::Failure(
-                Api::MakeError(Api::ErrorCode::InvalidArgument, "Memory range overflows guest address space", address));
+                Api::MakeError(Api::EErrorCode::INVALID_ARGUMENT, "Memory range overflows guest address space", address));
         }
 
         return Api::Result<void>::Success();
     }
 
-    Api::Result<Api::MemoryPermission> MemorySpace::ResolvePermissions(
-        Api::GuestAddress address,
+    Api::Result<Api::EMemoryPermission> MemorySpace::ResolvePermissions(
+        std::uint64_t address,
         std::size_t bindingIndex,
         bool includePatches,
         bool includeLocalRanges) const
@@ -302,7 +293,7 @@ namespace Emul8::Core
         if (includeLocalRanges)
         {
             if (const LocalRange* localRange = FindLocalRange(address))
-                return Api::Result<Api::MemoryPermission>::Success(localRange->permissions);
+                return Api::Result<Api::EMemoryPermission>::Success(localRange->permissions);
         }
 
         for (std::size_t currentBindingIndex = bindingIndex; currentBindingIndex < m_bindings.size(); ++currentBindingIndex)
@@ -312,13 +303,13 @@ namespace Emul8::Core
                 continue;
 
             const std::uint64_t offset = address - binding.definition.targetRange.address;
-            Api::Result<Api::MemoryPermission> permissionResult = Api::Result<Api::MemoryPermission>::Failure(
-                Api::MakeError(Api::ErrorCode::MemoryUnavailable, "The memory binding has no permission source", address));
+            Api::Result<Api::EMemoryPermission> permissionResult = Api::Result<Api::EMemoryPermission>::Failure(
+                Api::MakeError(Api::EErrorCode::MEMORY_UNAVAILABLE, "The memory binding has no permission source", address));
             if (binding.definition.permissionOverride.has_value())
             {
-                permissionResult = Api::Result<Api::MemoryPermission>::Success(*binding.definition.permissionOverride);
+                permissionResult = Api::Result<Api::EMemoryPermission>::Success(*binding.definition.permissionOverride);
             }
-            else if (binding.definition.kind == Api::MemoryBindingKind::Alias)
+            else if (binding.definition.kind == Api::EMemoryBindingKind::ALIAS)
             {
                 permissionResult = QueryProviderPermissions(*binding.definition.aliasProvider, binding.definition.aliasAddress + offset);
             }
@@ -330,40 +321,35 @@ namespace Emul8::Core
             if (!permissionResult)
                 return permissionResult;
 
-            Api::MemoryPermission permissions = permissionResult.Value();
-            if (binding.definition.writeMode == Api::MirrorWriteMode::LocalOnly)
-                permissions = AddPermission(permissions, Api::MemoryPermission::Write);
-            else if (binding.definition.writeMode == Api::MirrorWriteMode::Deny)
-                permissions = RemovePermission(permissions, Api::MemoryPermission::Write);
+            Api::EMemoryPermission permissions = permissionResult.Value();
+            if (binding.definition.writeMode == Api::EMirrorWriteMode::LOCAL_ONLY)
+                permissions = AddPermission(permissions, Api::EMemoryPermission::WRITE);
+            else if (binding.definition.writeMode == Api::EMirrorWriteMode::DENY)
+                permissions = RemovePermission(permissions, Api::EMemoryPermission::WRITE);
 
-            return Api::Result<Api::MemoryPermission>::Success(permissions);
+            return Api::Result<Api::EMemoryPermission>::Success(permissions);
         }
 
         return QueryProviderPermissions(*m_baseProvider, address);
     }
 
-    Api::Result<Api::MemoryPermission> MemorySpace::QueryProviderPermissions(
-        const Spi::IMemoryProvider& provider,
-        Api::GuestAddress address) const
+    Api::Result<Api::EMemoryPermission> MemorySpace::QueryProviderPermissions(const Spi::IMemoryProvider& provider, std::uint64_t address) const
     {
         const Api::Result<Api::MemoryRegion> regionResult = provider.QueryRegion(address);
         if (!regionResult)
-            return Api::Result<Api::MemoryPermission>::Failure(regionResult.Failure());
+            return Api::Result<Api::EMemoryPermission>::Failure(regionResult.Failure());
 
         const Api::MemoryRegion& region = regionResult.Value();
         if (!region.range.Contains(address))
         {
-            return Api::Result<Api::MemoryPermission>::Failure(
-                Api::MakeError(Api::ErrorCode::MemoryUnavailable, "A memory provider returned a region that excludes the queried address", address));
+            return Api::Result<Api::EMemoryPermission>::Failure(
+                Api::MakeError(Api::EErrorCode::MEMORY_UNAVAILABLE, "A memory provider returned a region that excludes the queried address", address));
         }
 
-        return Api::Result<Api::MemoryPermission>::Success(region.permissions);
+        return Api::Result<Api::EMemoryPermission>::Success(region.permissions);
     }
 
-    Api::Result<MemorySpace::ReadSource> MemorySpace::ResolveReadSource(
-        Api::GuestAddress address,
-        std::size_t bindingIndex,
-        bool includeHigherLayers) const
+    Api::Result<MemorySpace::ReadSource> MemorySpace::ResolveReadSource(std::uint64_t address, std::size_t bindingIndex, bool includeHigherLayers) const
     {
         if (includeHigherLayers)
         {
@@ -371,7 +357,7 @@ namespace Emul8::Core
             if (patch != m_patches.end())
             {
                 auto source = ReadSource();
-                source.kind = ReadSourceKind::Patch;
+                source.kind = EReadSourceKind::PATCH;
                 source.patch = &patch->second;
                 return Api::Result<ReadSource>::Success(source);
             }
@@ -379,7 +365,7 @@ namespace Emul8::Core
             if (const LocalRange* localRange = FindLocalRange(address))
             {
                 auto source = ReadSource();
-                source.kind = ReadSourceKind::LocalRange;
+                source.kind = EReadSourceKind::LOCAL_RANGE;
                 source.localRange = localRange;
                 source.sourceOffset = address - localRange->range.address;
                 return Api::Result<ReadSource>::Success(source);
@@ -393,10 +379,10 @@ namespace Emul8::Core
                 continue;
 
             const std::uint64_t offset = address - binding.definition.targetRange.address;
-            if (binding.definition.kind == Api::MemoryBindingKind::Replacement)
+            if (binding.definition.kind == Api::EMemoryBindingKind::REPLACEMENT)
             {
                 auto source = ReadSource();
-                source.kind = ReadSourceKind::Replacement;
+                source.kind = EReadSourceKind::REPLACEMENT;
                 source.binding = &binding;
                 source.sourceOffset = offset;
                 return Api::Result<ReadSource>::Success(source);
@@ -405,16 +391,16 @@ namespace Emul8::Core
             if (const auto localByte = binding.localBytes.find(offset); localByte != binding.localBytes.end())
             {
                 auto source = ReadSource();
-                source.kind = ReadSourceKind::BindingLocal;
+                source.kind = EReadSourceKind::BINDING_LOCAL;
                 source.binding = &binding;
                 source.sourceOffset = offset;
                 return Api::Result<ReadSource>::Success(source);
             }
 
-            if (binding.definition.kind == Api::MemoryBindingKind::Alias)
+            if (binding.definition.kind == Api::EMemoryBindingKind::ALIAS)
             {
                 auto source = ReadSource();
-                source.kind = ReadSourceKind::Provider;
+                source.kind = EReadSourceKind::PROVIDER;
                 source.provider = binding.definition.aliasProvider.get();
                 source.providerAddress = binding.definition.aliasAddress + offset;
                 return Api::Result<ReadSource>::Success(source);
@@ -424,14 +410,14 @@ namespace Emul8::Core
         }
 
         auto source = ReadSource();
-        source.kind = ReadSourceKind::Provider;
+        source.kind = EReadSourceKind::PROVIDER;
         source.provider = m_baseProvider.get();
         source.providerAddress = address;
         return Api::Result<ReadSource>::Success(source);
     }
 
     Api::Result<MemorySpace::WriteTarget> MemorySpace::ResolveGuestWriteTarget(
-        Api::GuestAddress address,
+        std::uint64_t address,
         std::size_t bindingIndex,
         bool includePatch,
         bool includeLocalRange)
@@ -441,10 +427,10 @@ namespace Emul8::Core
             const auto patch = m_patches.find(address);
             if (patch != m_patches.end())
             {
-                if (patch->second.writeMode == Api::MirrorWriteMode::LocalOnly)
+                if (patch->second.writeMode == Api::EMirrorWriteMode::LOCAL_ONLY)
                 {
                     auto target = WriteTarget();
-                    target.kind = WriteTargetKind::Patch;
+                    target.kind = EWriteTargetKind::PATCH;
                     target.patch = &patch->second;
                     return Api::Result<WriteTarget>::Success(target);
                 }
@@ -465,7 +451,7 @@ namespace Emul8::Core
             if (LocalRange* localRange = FindLocalRange(address))
             {
                 auto target = WriteTarget();
-                target.kind = WriteTargetKind::LocalRange;
+                target.kind = EWriteTargetKind::LOCAL_RANGE;
                 target.localRange = localRange;
                 target.sourceOffset = address - localRange->range.address;
                 return Api::Result<WriteTarget>::Success(target);
@@ -478,26 +464,26 @@ namespace Emul8::Core
             if (!binding.definition.targetRange.Contains(address))
                 continue;
 
-            if (binding.definition.writeMode == Api::MirrorWriteMode::Deny)
+            if (binding.definition.writeMode == Api::EMirrorWriteMode::DENY)
             {
                 return Api::Result<WriteTarget>::Failure(
-                    Api::MakeError(Api::ErrorCode::MemoryDenied, "A memory mirror denied a guest write", address));
+                    Api::MakeError(Api::EErrorCode::MEMORY_DENIED, "A memory mirror denied a guest write", address));
             }
 
             const std::uint64_t offset = address - binding.definition.targetRange.address;
-            if (binding.definition.writeMode == Api::MirrorWriteMode::LocalOnly)
+            if (binding.definition.writeMode == Api::EMirrorWriteMode::LOCAL_ONLY)
             {
                 auto target = WriteTarget();
-                target.kind = WriteTargetKind::BindingLocal;
+                target.kind = EWriteTargetKind::BINDING_LOCAL;
                 target.binding = &binding;
                 target.sourceOffset = offset;
                 return Api::Result<WriteTarget>::Success(target);
             }
 
-            if (binding.definition.kind == Api::MemoryBindingKind::Alias)
+            if (binding.definition.kind == Api::EMemoryBindingKind::ALIAS)
             {
                 auto target = WriteTarget();
-                target.kind = WriteTargetKind::Provider;
+                target.kind = EWriteTargetKind::PROVIDER;
                 target.provider = binding.definition.aliasProvider.get();
                 target.providerAddress = binding.definition.aliasAddress + offset;
                 return Api::Result<WriteTarget>::Success(target);
@@ -507,22 +493,20 @@ namespace Emul8::Core
         }
 
         auto target = WriteTarget();
-        target.kind = WriteTargetKind::Provider;
+        target.kind = EWriteTargetKind::PROVIDER;
         target.provider = m_baseProvider.get();
         target.providerAddress = address;
         return Api::Result<WriteTarget>::Success(target);
     }
 
-    Api::Result<MemorySpace::WriteTarget> MemorySpace::ResolveDirectForwardTarget(
-        Api::GuestAddress address,
-        std::size_t bindingIndex)
+    Api::Result<MemorySpace::WriteTarget> MemorySpace::ResolveDirectForwardTarget(std::uint64_t address, std::size_t bindingIndex)
     {
         if (bindingIndex == 0)
         {
             if (LocalRange* localRange = FindLocalRange(address))
             {
                 auto target = WriteTarget();
-                target.kind = WriteTargetKind::LocalRange;
+                target.kind = EWriteTargetKind::LOCAL_RANGE;
                 target.localRange = localRange;
                 target.sourceOffset = address - localRange->range.address;
                 return Api::Result<WriteTarget>::Success(target);
@@ -535,17 +519,17 @@ namespace Emul8::Core
             if (!binding.definition.targetRange.Contains(address))
                 continue;
 
-            if (binding.definition.writeMode == Api::MirrorWriteMode::Deny)
+            if (binding.definition.writeMode == Api::EMirrorWriteMode::DENY)
             {
                 return Api::Result<WriteTarget>::Failure(
-                    Api::MakeError(Api::ErrorCode::MemoryDenied, "A memory mirror denied a forwarded write", address));
+                    Api::MakeError(Api::EErrorCode::MEMORY_DENIED, "A memory mirror denied a forwarded write", address));
             }
 
             const std::uint64_t offset = address - binding.definition.targetRange.address;
-            if (binding.definition.kind == Api::MemoryBindingKind::Alias)
+            if (binding.definition.kind == Api::EMemoryBindingKind::ALIAS)
             {
                 auto target = WriteTarget();
-                target.kind = WriteTargetKind::Provider;
+                target.kind = EWriteTargetKind::PROVIDER;
                 target.provider = binding.definition.aliasProvider.get();
                 target.providerAddress = binding.definition.aliasAddress + offset;
                 return Api::Result<WriteTarget>::Success(target);
@@ -555,7 +539,7 @@ namespace Emul8::Core
         }
 
         auto target = WriteTarget();
-        target.kind = WriteTargetKind::Provider;
+        target.kind = EWriteTargetKind::PROVIDER;
         target.provider = m_baseProvider.get();
         target.providerAddress = address;
         return Api::Result<WriteTarget>::Success(target);
@@ -563,42 +547,40 @@ namespace Emul8::Core
 
     Api::Result<void> MemorySpace::CheckForwardTargetAccess(const WriteTarget& target) const
     {
-        if (target.kind == WriteTargetKind::LocalRange)
+        if (target.kind == EWriteTargetKind::LOCAL_RANGE)
         {
-            if (Api::HasPermission(target.localRange->permissions, Api::MemoryPermission::Write))
+            if (Api::HasPermission(target.localRange->permissions, Api::EMemoryPermission::WRITE))
                 return Api::Result<void>::Success();
 
             return Api::Result<void>::Failure(
-                Api::MakeError(Api::ErrorCode::MemoryDenied, "The invocation-local range denied the forwarded write"));
+                Api::MakeError(Api::EErrorCode::MEMORY_DENIED, "The invocation-local range denied the forwarded write"));
         }
 
-        if (target.kind != WriteTargetKind::Provider)
+        if (target.kind != EWriteTargetKind::PROVIDER)
         {
             return Api::Result<void>::Failure(
-                Api::MakeError(Api::ErrorCode::InvalidState, "A direct forwarded write has no forward target"));
+                Api::MakeError(Api::EErrorCode::INVALID_STATE, "A direct forwarded write has no forward target"));
         }
 
-        const Api::Result<Api::MemoryPermission> permissionResult = QueryProviderPermissions(*target.provider, target.providerAddress);
+        const Api::Result<Api::EMemoryPermission> permissionResult = QueryProviderPermissions(*target.provider, target.providerAddress);
         if (!permissionResult)
             return Api::Result<void>::Failure(permissionResult.Failure());
 
-        if (!Api::HasPermission(permissionResult.Value(), Api::MemoryPermission::Write))
+        if (!Api::HasPermission(permissionResult.Value(), Api::EMemoryPermission::WRITE))
         {
             return Api::Result<void>::Failure(
-                Api::MakeError(Api::ErrorCode::MemoryDenied, "The memory provider denied the forwarded write", target.providerAddress));
+                Api::MakeError(Api::EErrorCode::MEMORY_DENIED, "The memory provider denied the forwarded write", target.providerAddress));
         }
 
         return Api::Result<void>::Success();
     }
 
-    Api::Result<void> MemorySpace::WriteProviderTargets(
-        std::span<const Api::Byte> source,
-        const std::vector<WriteTarget>& targets)
+    Api::Result<void> MemorySpace::WriteProviderTargets(std::span<const std::byte> source, const std::vector<WriteTarget>& targets)
     {
         std::size_t byteIndex = 0;
         while (byteIndex < targets.size())
         {
-            if (targets[byteIndex].kind != WriteTargetKind::Provider)
+            if (targets[byteIndex].kind != EWriteTargetKind::PROVIDER)
             {
                 ++byteIndex;
                 continue;
@@ -624,9 +606,7 @@ namespace Emul8::Core
         return Api::Result<void>::Success();
     }
 
-    Api::Result<void> MemorySpace::CommitLocalTargets(
-        std::span<const Api::Byte> source,
-        const std::vector<WriteTarget>& targets)
+    Api::Result<void> MemorySpace::CommitLocalTargets(std::span<const std::byte> source, const std::vector<WriteTarget>& targets)
     {
         for (std::size_t byteIndex = 0; byteIndex < targets.size(); ++byteIndex)
         {
@@ -638,14 +618,14 @@ namespace Emul8::Core
         return Api::Result<void>::Success();
     }
 
-    Api::Result<void> MemorySpace::StoreBindingByte(RuntimeBinding& binding, std::uint64_t offset, Api::Byte value)
+    Api::Result<void> MemorySpace::StoreBindingByte(RuntimeBinding& binding, std::uint64_t offset, std::byte value)
     {
-        if (binding.definition.kind == Api::MemoryBindingKind::Replacement)
+        if (binding.definition.kind == Api::EMemoryBindingKind::REPLACEMENT)
         {
             if (offset >= binding.replacementBytes.size())
             {
                 return Api::Result<void>::Failure(
-                    Api::MakeError(Api::ErrorCode::MemoryWriteFailed, "A replacement binding write is outside its replacement bytes"));
+                    Api::MakeError(Api::EErrorCode::MEMORY_WRITE_FAILED, "A replacement binding write is outside its replacement bytes"));
             }
 
             binding.replacementBytes[static_cast<std::size_t>(offset)] = value;
@@ -656,13 +636,13 @@ namespace Emul8::Core
         return Api::Result<void>::Success();
     }
 
-    Api::Result<void> MemorySpace::StoreWriteTarget(const WriteTarget& target, Api::Byte value)
+    Api::Result<void> MemorySpace::StoreWriteTarget(const WriteTarget& target, std::byte value)
     {
-        if (target.kind == WriteTargetKind::Patch)
+        if (target.kind == EWriteTargetKind::PATCH)
             target.patch->value = value;
-        else if (target.kind == WriteTargetKind::LocalRange)
+        else if (target.kind == EWriteTargetKind::LOCAL_RANGE)
             target.localRange->bytes[static_cast<std::size_t>(target.sourceOffset)] = value;
-        else if (target.kind == WriteTargetKind::BindingLocal)
+        else if (target.kind == EWriteTargetKind::BINDING_LOCAL)
         {
             const Api::Result<void> bindingResult = StoreBindingByte(*target.binding, target.sourceOffset, value);
             if (!bindingResult)
@@ -675,41 +655,41 @@ namespace Emul8::Core
         return Api::Result<void>::Success();
     }
 
-    Api::Result<Api::Byte> MemorySpace::ReadSourceByte(const ReadSource& source) const
+    Api::Result<std::byte> MemorySpace::ReadSourceByte(const ReadSource& source) const
     {
-        if (source.kind == ReadSourceKind::Patch)
-            return Api::Result<Api::Byte>::Success(source.patch->value);
+        if (source.kind == EReadSourceKind::PATCH)
+            return Api::Result<std::byte>::Success(source.patch->value);
 
-        if (source.kind == ReadSourceKind::LocalRange)
+        if (source.kind == EReadSourceKind::LOCAL_RANGE)
         {
-            return Api::Result<Api::Byte>::Success(
+            return Api::Result<std::byte>::Success(
                 source.localRange->bytes[static_cast<std::size_t>(source.sourceOffset)]);
         }
 
-        if (source.kind == ReadSourceKind::Replacement)
+        if (source.kind == EReadSourceKind::REPLACEMENT)
         {
-            return Api::Result<Api::Byte>::Success(
+            return Api::Result<std::byte>::Success(
                 source.binding->replacementBytes[static_cast<std::size_t>(source.sourceOffset)]);
         }
 
-        if (source.kind == ReadSourceKind::BindingLocal)
+        if (source.kind == EReadSourceKind::BINDING_LOCAL)
         {
             const auto localByte = source.binding->localBytes.find(source.sourceOffset);
             if (localByte == source.binding->localBytes.end())
             {
-                return Api::Result<Api::Byte>::Failure(
-                    Api::MakeError(Api::ErrorCode::MemoryReadFailed, "A memory binding lost its local byte"));
+                return Api::Result<std::byte>::Failure(
+                    Api::MakeError(Api::EErrorCode::MEMORY_READ_FAILED, "A memory binding lost its local byte"));
             }
 
-            return Api::Result<Api::Byte>::Success(localByte->second);
+            return Api::Result<std::byte>::Success(localByte->second);
         }
 
-        std::array<Api::Byte, 1> value = { };
+        std::array<std::byte, 1> value = { };
         const Api::Result<void> readResult = source.provider->ReadMemory(source.providerAddress, value);
         if (!readResult)
-            return Api::Result<Api::Byte>::Failure(readResult.Failure());
+            return Api::Result<std::byte>::Failure(readResult.Failure());
 
-        return Api::Result<Api::Byte>::Success(value[0]);
+        return Api::Result<std::byte>::Success(value[0]);
     }
 
     bool MemorySpace::IsContiguousReadSource(const ReadSource& left, const ReadSource& right) const
@@ -717,17 +697,17 @@ namespace Emul8::Core
         if (left.kind != right.kind)
             return false;
 
-        if (left.kind == ReadSourceKind::Patch)
+        if (left.kind == EReadSourceKind::PATCH)
             return left.patch == right.patch;
 
-        if (left.kind == ReadSourceKind::LocalRange)
+        if (left.kind == EReadSourceKind::LOCAL_RANGE)
         {
             return left.localRange == right.localRange &&
                 left.sourceOffset != std::numeric_limits<std::uint64_t>::max() &&
                 right.sourceOffset == left.sourceOffset + 1;
         }
 
-        if (left.kind == ReadSourceKind::Replacement || left.kind == ReadSourceKind::BindingLocal)
+        if (left.kind == EReadSourceKind::REPLACEMENT || left.kind == EReadSourceKind::BINDING_LOCAL)
         {
             return left.binding == right.binding &&
                 left.sourceOffset != std::numeric_limits<std::uint64_t>::max() &&
@@ -735,20 +715,20 @@ namespace Emul8::Core
         }
 
         return left.provider == right.provider &&
-            left.providerAddress != std::numeric_limits<Api::GuestAddress>::max() &&
+            left.providerAddress != std::numeric_limits<std::uint64_t>::max() &&
             right.providerAddress == left.providerAddress + 1;
     }
 
     bool MemorySpace::IsContiguousProviderTarget(const WriteTarget& left, const WriteTarget& right) const
     {
-        return left.kind == WriteTargetKind::Provider &&
-            right.kind == WriteTargetKind::Provider &&
+        return left.kind == EWriteTargetKind::PROVIDER &&
+            right.kind == EWriteTargetKind::PROVIDER &&
             left.provider == right.provider &&
-            left.providerAddress != std::numeric_limits<Api::GuestAddress>::max() &&
+            left.providerAddress != std::numeric_limits<std::uint64_t>::max() &&
             right.providerAddress == left.providerAddress + 1;
     }
 
-    MemorySpace::LocalRange* MemorySpace::FindLocalRange(Api::GuestAddress address)
+    MemorySpace::LocalRange* MemorySpace::FindLocalRange(std::uint64_t address)
     {
         for (LocalRange& localRange : m_localRanges)
         {
@@ -759,7 +739,7 @@ namespace Emul8::Core
         return nullptr;
     }
 
-    const MemorySpace::LocalRange* MemorySpace::FindLocalRange(Api::GuestAddress address) const
+    const MemorySpace::LocalRange* MemorySpace::FindLocalRange(std::uint64_t address) const
     {
         for (const LocalRange& localRange : m_localRanges)
         {
@@ -770,26 +750,26 @@ namespace Emul8::Core
         return nullptr;
     }
 
-    Api::MemoryPermission MemorySpace::RequiredPermission(Api::MemoryAccessType accessType)
+    Api::EMemoryPermission MemorySpace::RequiredPermission(Api::EMemoryAccessType accessType)
     {
-        if (accessType == Api::MemoryAccessType::Fetch)
-            return Api::MemoryPermission::Execute;
+        if (accessType == Api::EMemoryAccessType::FETCH)
+            return Api::EMemoryPermission::EXECUTE;
 
-        if (accessType == Api::MemoryAccessType::Read)
-            return Api::MemoryPermission::Read;
+        if (accessType == Api::EMemoryAccessType::READ)
+            return Api::EMemoryPermission::READ;
 
-        return Api::MemoryPermission::Write;
+        return Api::EMemoryPermission::WRITE;
     }
 
-    Api::MemoryPermission MemorySpace::AddPermission(Api::MemoryPermission permissions, Api::MemoryPermission permission)
+    Api::EMemoryPermission MemorySpace::AddPermission(Api::EMemoryPermission permissions, Api::EMemoryPermission permission)
     {
         return permissions | permission;
     }
 
-    Api::MemoryPermission MemorySpace::RemovePermission(Api::MemoryPermission permissions, Api::MemoryPermission permission)
+    Api::EMemoryPermission MemorySpace::RemovePermission(Api::EMemoryPermission permissions, Api::EMemoryPermission permission)
     {
         const std::uint8_t value = static_cast<std::uint8_t>(permissions);
         const std::uint8_t removedValue = static_cast<std::uint8_t>(permission);
-        return static_cast<Api::MemoryPermission>(value & ~removedValue);
+        return static_cast<Api::EMemoryPermission>(value & ~removedValue);
     }
 }

@@ -27,10 +27,10 @@ namespace Emul8::Adapters::Windows
             if ((string.length & 1) != 0 || string.length > string.maximumLength || string.buffer == 0)
             {
                 return Api::Result<std::wstring>::Failure(
-                    Api::MakeError(Api::ErrorCode::ModuleCatalogFailed, "The module name Unicode string is invalid", string.buffer));
+                    Api::MakeError(Api::EErrorCode::MODULE_CATALOG_FAILED, "The module name Unicode string is invalid", string.buffer));
             }
 
-            std::vector<Api::Byte> bytes(string.length);
+            std::vector<std::byte> bytes(string.length);
             const Api::Result<void> readResult = memoryProvider.ReadMemory(string.buffer, bytes);
             if (!readResult)
                 return Api::Result<std::wstring>::Failure(readResult.Failure());
@@ -40,50 +40,47 @@ namespace Emul8::Adapters::Windows
             return Api::Result<std::wstring>::Success(std::move(value));
         }
 
-        [[nodiscard]] Api::Result<std::vector<ModuleInfo>> EnumerateOnce(
-            const Spi::IMemoryProvider& memoryProvider,
-            Api::GuestAddress processEnvironmentBlockAddress,
-            std::uint32_t maximumModules)
+        [[nodiscard]] Api::Result<std::vector<ModuleInfo>> EnumerateOnce(const Spi::IMemoryProvider& memoryProvider, std::uint64_t processEnvironmentBlockAddress, std::uint32_t maximumModules)
         {
-            if (processEnvironmentBlockAddress > std::numeric_limits<Api::GuestAddress>::max() - 0x18)
+            if (processEnvironmentBlockAddress > std::numeric_limits<std::uint64_t>::max() - 0x18)
             {
                 return Api::Result<std::vector<ModuleInfo>>::Failure(
-                    Api::MakeError(Api::ErrorCode::ModuleCatalogFailed, "The process environment block address is invalid", processEnvironmentBlockAddress));
+                    Api::MakeError(Api::EErrorCode::MODULE_CATALOG_FAILED, "The process environment block address is invalid", processEnvironmentBlockAddress));
             }
 
             const Api::Result<std::uint64_t> ldrResult = Spi::ReadObject<std::uint64_t>(memoryProvider, processEnvironmentBlockAddress + 0x18);
             if (!ldrResult)
                 return Api::Result<std::vector<ModuleInfo>>::Failure(ldrResult.Failure());
 
-            if (ldrResult.Value() == 0 || ldrResult.Value() > std::numeric_limits<Api::GuestAddress>::max() - 0x20)
+            if (ldrResult.Value() == 0 || ldrResult.Value() > std::numeric_limits<std::uint64_t>::max() - 0x20)
             {
                 return Api::Result<std::vector<ModuleInfo>>::Failure(
-                    Api::MakeError(Api::ErrorCode::ModuleCatalogFailed, "The PEB loader pointer is invalid", processEnvironmentBlockAddress));
+                    Api::MakeError(Api::EErrorCode::MODULE_CATALOG_FAILED, "The PEB loader pointer is invalid", processEnvironmentBlockAddress));
             }
 
-            const Api::GuestAddress listHeadAddress = ldrResult.Value() + 0x20;
+            const std::uint64_t listHeadAddress = ldrResult.Value() + 0x20;
             const Api::Result<ListEntryWire> initialHeadResult = Spi::ReadObject<ListEntryWire>(memoryProvider, listHeadAddress);
             if (!initialHeadResult)
                 return Api::Result<std::vector<ModuleInfo>>::Failure(initialHeadResult.Failure());
 
             std::vector<ModuleInfo> modules;
-            std::unordered_set<Api::GuestAddress> visitedLinks;
-            Api::GuestAddress linkAddress = initialHeadResult.Value().forwardLink;
+            std::unordered_set<std::uint64_t> visitedLinks;
+            std::uint64_t linkAddress = initialHeadResult.Value().forwardLink;
             while (linkAddress != listHeadAddress)
             {
                 if (modules.size() >= maximumModules)
                 {
                     return Api::Result<std::vector<ModuleInfo>>::Failure(
-                        Api::MakeError(Api::ErrorCode::ModuleCatalogFailed, "The module list exceeded its configured node limit", linkAddress));
+                        Api::MakeError(Api::EErrorCode::MODULE_CATALOG_FAILED, "The module list exceeded its configured node limit", linkAddress));
                 }
 
                 if (linkAddress < offsetof(LdrDataTableEntryWire, inMemoryOrderLinks) || !visitedLinks.insert(linkAddress).second)
                 {
                     return Api::Result<std::vector<ModuleInfo>>::Failure(
-                        Api::MakeError(Api::ErrorCode::ModuleCatalogFailed, "The module list is cyclic or malformed", linkAddress));
+                        Api::MakeError(Api::EErrorCode::MODULE_CATALOG_FAILED, "The module list is cyclic or malformed", linkAddress));
                 }
 
-                const Api::GuestAddress entryAddress = linkAddress - offsetof(LdrDataTableEntryWire, inMemoryOrderLinks);
+                const std::uint64_t entryAddress = linkAddress - offsetof(LdrDataTableEntryWire, inMemoryOrderLinks);
                 const Api::Result<LdrDataTableEntryWire> entryResult = Spi::ReadObject<LdrDataTableEntryWire>(memoryProvider, entryAddress);
                 if (!entryResult)
                     return Api::Result<std::vector<ModuleInfo>>::Failure(entryResult.Failure());
@@ -92,7 +89,7 @@ namespace Emul8::Adapters::Windows
                 if (entry.inMemoryOrderLinks.forwardLink == 0)
                 {
                     return Api::Result<std::vector<ModuleInfo>>::Failure(
-                        Api::MakeError(Api::ErrorCode::ModuleCatalogFailed, "The module list contains a null forward link", linkAddress));
+                        Api::MakeError(Api::EErrorCode::MODULE_CATALOG_FAILED, "The module list contains a null forward link", linkAddress));
                 }
 
                 const Api::Result<std::wstring> baseNameResult = ReadUnicodeString(memoryProvider, entry.baseDllName);
@@ -115,7 +112,7 @@ namespace Emul8::Adapters::Windows
                 finalHeadResult.Value().backwardLink != initialHeadResult.Value().backwardLink)
             {
                 return Api::Result<std::vector<ModuleInfo>>::Failure(
-                    Api::MakeError(Api::ErrorCode::ModuleCatalogFailed, "The module list changed during enumeration", listHeadAddress));
+                    Api::MakeError(Api::EErrorCode::MODULE_CATALOG_FAILED, "The module list changed during enumeration", listHeadAddress));
             }
 
             return Api::Result<std::vector<ModuleInfo>>::Success(std::move(modules));
@@ -127,7 +124,7 @@ namespace Emul8::Adapters::Windows
         }
     }
 
-    WindowsModuleCatalog::WindowsModuleCatalog(const Spi::IMemoryProvider& memoryProvider, Api::GuestAddress processEnvironmentBlockAddress)
+    WindowsModuleCatalog::WindowsModuleCatalog(const Spi::IMemoryProvider& memoryProvider, std::uint64_t processEnvironmentBlockAddress)
         : m_memoryProvider(memoryProvider),
           m_processEnvironmentBlockAddress(processEnvironmentBlockAddress)
     {
@@ -138,11 +135,11 @@ namespace Emul8::Adapters::Windows
         if (maximumModules == 0)
         {
             return Api::Result<std::vector<ModuleInfo>>::Failure(
-                Api::MakeError(Api::ErrorCode::InvalidArgument, "The module node limit must be nonzero"));
+                Api::MakeError(Api::EErrorCode::INVALID_ARGUMENT, "The module node limit must be nonzero"));
         }
 
         Api::Result<std::vector<ModuleInfo>> finalResult = Api::Result<std::vector<ModuleInfo>>::Failure(
-            Api::MakeError(Api::ErrorCode::ModuleCatalogFailed, "Module enumeration did not run"));
+            Api::MakeError(Api::EErrorCode::MODULE_CATALOG_FAILED, "Module enumeration did not run"));
         for (std::uint32_t attempt = 0; attempt < 3; ++attempt)
         {
             finalResult = EnumerateOnce(m_memoryProvider, m_processEnvironmentBlockAddress, maximumModules);
@@ -168,16 +165,16 @@ namespace Emul8::Adapters::Windows
         return Api::Result<std::optional<ModuleInfo>>::Success(std::nullopt);
     }
 
-    Api::Result<std::optional<Api::GuestAddress>> WindowsModuleCatalog::FindBaseAddress(const std::wstring& moduleName) const
+    Api::Result<std::optional<std::uint64_t>> WindowsModuleCatalog::FindBaseAddress(const std::wstring& moduleName) const
     {
         const Api::Result<std::optional<ModuleInfo>> moduleResult = FindByName(moduleName);
         if (!moduleResult)
-            return Api::Result<std::optional<Api::GuestAddress>>::Failure(moduleResult.Failure());
+            return Api::Result<std::optional<std::uint64_t>>::Failure(moduleResult.Failure());
 
         if (!moduleResult.Value().has_value())
-            return Api::Result<std::optional<Api::GuestAddress>>::Success(std::nullopt);
+            return Api::Result<std::optional<std::uint64_t>>::Success(std::nullopt);
 
-        return Api::Result<std::optional<Api::GuestAddress>>::Success(moduleResult.Value()->baseAddress);
+        return Api::Result<std::optional<std::uint64_t>>::Success(moduleResult.Value()->baseAddress);
     }
 
     Api::Result<std::optional<std::wstring>> WindowsModuleCatalog::FindPath(const std::wstring& moduleName) const

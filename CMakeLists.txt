@@ -64,8 +64,8 @@ target_include_directories(Emul8
 target_link_libraries(Emul8 PRIVATE unicorn Zydis)
 target_compile_definitions(Emul8 PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
-if(BUILD_SHARED_LIBS)
-    target_compile_definitions(Emul8 PRIVATE EMUL8_BUILDING_LIBRARY PUBLIC EMUL8_SHARED_LIBRARY)
+if(BUILD_SHARED_LIBS AND WIN32)
+    set_target_properties(Emul8 PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
 endif()
 
 if(MSVC)

@@ -6,25 +6,25 @@ namespace Emul8::Adapters::Windows
 {
     namespace
     {
-        [[nodiscard]] Api::GuestAddress GetCurrentTebAddress()
+        [[nodiscard]] std::uint64_t GetCurrentTebAddress()
         {
-            return static_cast<Api::GuestAddress>(__readgsqword(0x30));
+            return static_cast<std::uint64_t>(__readgsqword(0x30));
         }
 
-        [[nodiscard]] Api::GuestAddress GetCurrentPebAddress()
+        [[nodiscard]] std::uint64_t GetCurrentPebAddress()
         {
-            const Api::GuestAddress tebAddress = GetCurrentTebAddress();
-            return *reinterpret_cast<const Api::GuestAddress*>(static_cast<std::uintptr_t>(tebAddress + 0x60));
+            const std::uint64_t tebAddress = GetCurrentTebAddress();
+            return *reinterpret_cast<const std::uint64_t*>(static_cast<std::uintptr_t>(tebAddress + 0x60));
         }
     }
 
-    Api::Result<std::optional<Api::GuestAddress>> CurrentProcessWindowsEnvironmentProvider::GetProcessEnvironmentBlockAddress() const
+    Api::Result<std::optional<std::uint64_t>> CurrentProcessWindowsEnvironmentProvider::GetProcessEnvironmentBlockAddress() const
     {
-        return Api::Result<std::optional<Api::GuestAddress>>::Success(GetCurrentPebAddress());
+        return Api::Result<std::optional<std::uint64_t>>::Success(GetCurrentPebAddress());
     }
 
-    Api::Result<std::optional<Api::GuestAddress>> CurrentProcessWindowsEnvironmentProvider::GetThreadEnvironmentBlockAddress() const
+    Api::Result<std::optional<std::uint64_t>> CurrentProcessWindowsEnvironmentProvider::GetThreadEnvironmentBlockAddress() const
     {
-        return Api::Result<std::optional<Api::GuestAddress>>::Success(GetCurrentTebAddress());
+        return Api::Result<std::optional<std::uint64_t>>::Success(GetCurrentTebAddress());
     }
 }

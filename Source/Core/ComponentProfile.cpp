@@ -1,4 +1,4 @@
-#include <Emul8/Api/ComponentProfile.h>
+#include <Emul8/Api/Core/ComponentProfile.h>
 
 #include <utility>
 
@@ -14,7 +14,7 @@ namespace Emul8::Api
     Result<ComponentProfile> ComponentProfile::Create(std::shared_ptr<Spi::IMemoryProvider> memoryProvider)
     {
         if (!memoryProvider)
-            return Result<ComponentProfile>::Failure(MakeError(ErrorCode::MissingComponent, "A memory provider is required"));
+            return Result<ComponentProfile>::Failure(MakeError(EErrorCode::MISSING_COMPONENT, "A memory provider is required"));
 
         return Result<ComponentProfile>::Success(ComponentProfile(std::move(memoryProvider)));
     }
@@ -22,7 +22,7 @@ namespace Emul8::Api
     Result<ComponentProfile> ComponentProfile::WithMemoryProvider(std::shared_ptr<Spi::IMemoryProvider> memoryProvider) const
     {
         if (!memoryProvider)
-            return Result<ComponentProfile>::Failure(MakeError(ErrorCode::MissingComponent, "A memory provider is required"));
+            return Result<ComponentProfile>::Failure(MakeError(EErrorCode::MISSING_COMPONENT, "A memory provider is required"));
 
         ComponentProfile profile = *this;
         profile.m_memoryProvider = std::move(memoryProvider);

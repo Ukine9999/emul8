@@ -1,10 +1,10 @@
 #pragma once
 
-#include <Emul8/Api/ComponentProfile.h>
-#include <Emul8/Api/ExecutionRule.h>
-#include <Emul8/Api/Invocation.h>
-#include <Emul8/Api/MemoryProfile.h>
-#include <Emul8/Api/Win64Call.h>
+#include <Emul8/Api/Core/ComponentProfile.h>
+#include <Emul8/Api/Execution/ExecutionRule.h>
+#include <Emul8/Api/Execution/Invocation.h>
+#include <Emul8/Api/Memory/MemoryProfile.h>
+#include <Emul8/Api/Call/Win64Call.h>
 #include <Emul8/Adapters/Windows/CurrentProcessMemoryProvider.h>
 #include <Emul8/Adapters/Windows/CurrentProcessWindowsEnvironmentProvider.h>
 #include <Emul8/Adapters/Windows/RemoteProcessMemoryProvider.h>

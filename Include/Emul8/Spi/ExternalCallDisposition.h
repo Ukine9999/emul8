@@ -4,10 +4,10 @@
 
 namespace Emul8::Spi
 {
-    enum class ExternalCallDisposition : std::uint8_t
+    enum class EExternalCallDisposition : std::uint8_t
     {
-        NotHandled,
-        ReturnToCaller,
-        Redirect
+        NOT_HANDLED,
+        RETURN_TO_CALLER,
+        REDIRECT
     };
 }

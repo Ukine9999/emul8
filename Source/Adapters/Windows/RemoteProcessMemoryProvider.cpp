@@ -9,34 +9,34 @@ namespace Emul8::Adapters::Windows
     {
     }
 
-    Api::Result<Api::MemoryRegion> RemoteProcessMemoryProvider::QueryRegion(Api::GuestAddress address) const
+    Api::Result<Api::MemoryRegion> RemoteProcessMemoryProvider::QueryRegion(std::uint64_t address) const
     {
         if (!m_processHandle || m_processHandle == INVALID_HANDLE_VALUE)
         {
             return Api::Result<Api::MemoryRegion>::Failure(
-                Api::MakeError(Api::ErrorCode::MissingComponent, "A valid remote process handle is required", address));
+                Api::MakeError(Api::EErrorCode::MISSING_COMPONENT, "A valid remote process handle is required", address));
         }
 
         return Internal::QueryProcessMemory(m_processHandle, address);
     }
 
-    Api::Result<void> RemoteProcessMemoryProvider::ReadMemory(Api::GuestAddress address, std::span<Api::Byte> destination) const
+    Api::Result<void> RemoteProcessMemoryProvider::ReadMemory(std::uint64_t address, std::span<std::byte> destination) const
     {
         if (!m_processHandle || m_processHandle == INVALID_HANDLE_VALUE)
         {
             return Api::Result<void>::Failure(
-                Api::MakeError(Api::ErrorCode::MissingComponent, "A valid remote process handle is required", address));
+                Api::MakeError(Api::EErrorCode::MISSING_COMPONENT, "A valid remote process handle is required", address));
         }
 
         return Internal::ReadProcessMemoryExact(m_processHandle, address, destination);
     }
 
-    Api::Result<void> RemoteProcessMemoryProvider::WriteMemory(Api::GuestAddress address, std::span<const Api::Byte> source)
+    Api::Result<void> RemoteProcessMemoryProvider::WriteMemory(std::uint64_t address, std::span<const std::byte> source)
     {
         if (!m_processHandle || m_processHandle == INVALID_HANDLE_VALUE)
         {
             return Api::Result<void>::Failure(
-                Api::MakeError(Api::ErrorCode::MissingComponent, "A valid remote process handle is required", address));
+                Api::MakeError(Api::EErrorCode::MISSING_COMPONENT, "A valid remote process handle is required", address));
         }
 
         return Internal::WriteProcessMemoryExact(m_processHandle, address, source);

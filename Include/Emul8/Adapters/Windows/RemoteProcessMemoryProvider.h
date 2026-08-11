@@ -1,19 +1,23 @@
 #pragma once
 
+#include <cstdint>
+
+#include <cstddef>
+
 #include <Windows.h>
 
 #include <Emul8/Spi/IMemoryProvider.h>
 
 namespace Emul8::Adapters::Windows
 {
-    class EMUL8_API RemoteProcessMemoryProvider final : public Spi::IMemoryProvider
+    class RemoteProcessMemoryProvider final : public Spi::IMemoryProvider
     {
     public:
         explicit RemoteProcessMemoryProvider(HANDLE processHandle);
 
-        [[nodiscard]] Api::Result<Api::MemoryRegion> QueryRegion(Api::GuestAddress address) const override;
-        [[nodiscard]] Api::Result<void> ReadMemory(Api::GuestAddress address, std::span<Api::Byte> destination) const override;
-        [[nodiscard]] Api::Result<void> WriteMemory(Api::GuestAddress address, std::span<const Api::Byte> source) override;
+        [[nodiscard]] Api::Result<Api::MemoryRegion> QueryRegion(std::uint64_t address) const override;
+        [[nodiscard]] Api::Result<void> ReadMemory(std::uint64_t address, std::span<std::byte> destination) const override;
+        [[nodiscard]] Api::Result<void> WriteMemory(std::uint64_t address, std::span<const std::byte> source) override;
 
         [[nodiscard]] HANDLE GetProcessHandle() const;
 

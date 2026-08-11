@@ -19,102 +19,102 @@ namespace Emul8::Adapters::Unicorn
 {
     namespace
     {
-        [[nodiscard]] int ToUnicornRegister(Api::X64Register registerId)
+        [[nodiscard]] int ToUnicornRegister(Api::EX64Register registerId)
         {
             switch (registerId)
             {
-            case Api::X64Register::Rax:
+            case Api::EX64Register::RAX:
                 return UC_X86_REG_RAX;
-            case Api::X64Register::Rbx:
+            case Api::EX64Register::RBX:
                 return UC_X86_REG_RBX;
-            case Api::X64Register::Rcx:
+            case Api::EX64Register::RCX:
                 return UC_X86_REG_RCX;
-            case Api::X64Register::Rdx:
+            case Api::EX64Register::RDX:
                 return UC_X86_REG_RDX;
-            case Api::X64Register::Rsi:
+            case Api::EX64Register::RSI:
                 return UC_X86_REG_RSI;
-            case Api::X64Register::Rdi:
+            case Api::EX64Register::RDI:
                 return UC_X86_REG_RDI;
-            case Api::X64Register::Rbp:
+            case Api::EX64Register::RBP:
                 return UC_X86_REG_RBP;
-            case Api::X64Register::Rsp:
+            case Api::EX64Register::RSP:
                 return UC_X86_REG_RSP;
-            case Api::X64Register::R8:
+            case Api::EX64Register::R8:
                 return UC_X86_REG_R8;
-            case Api::X64Register::R9:
+            case Api::EX64Register::R9:
                 return UC_X86_REG_R9;
-            case Api::X64Register::R10:
+            case Api::EX64Register::R10:
                 return UC_X86_REG_R10;
-            case Api::X64Register::R11:
+            case Api::EX64Register::R11:
                 return UC_X86_REG_R11;
-            case Api::X64Register::R12:
+            case Api::EX64Register::R12:
                 return UC_X86_REG_R12;
-            case Api::X64Register::R13:
+            case Api::EX64Register::R13:
                 return UC_X86_REG_R13;
-            case Api::X64Register::R14:
+            case Api::EX64Register::R14:
                 return UC_X86_REG_R14;
-            case Api::X64Register::R15:
+            case Api::EX64Register::R15:
                 return UC_X86_REG_R15;
-            case Api::X64Register::Rip:
+            case Api::EX64Register::RIP:
                 return UC_X86_REG_RIP;
-            case Api::X64Register::Rflags:
+            case Api::EX64Register::RFLAGS:
                 return UC_X86_REG_EFLAGS;
-            case Api::X64Register::FsBase:
+            case Api::EX64Register::FS_BASE:
                 return UC_X86_REG_FS_BASE;
-            case Api::X64Register::GsBase:
+            case Api::EX64Register::GS_BASE:
                 return UC_X86_REG_GS_BASE;
             }
 
             return UC_X86_REG_RAX;
         }
 
-        [[nodiscard]] int ToUnicornVectorRegister(Api::X64VectorRegister registerId)
+        [[nodiscard]] int ToUnicornVectorRegister(Api::EX64VectorRegister registerId)
         {
             switch (registerId)
             {
-            case Api::X64VectorRegister::Xmm0:
+            case Api::EX64VectorRegister::XMM0:
                 return UC_X86_REG_XMM0;
-            case Api::X64VectorRegister::Xmm1:
+            case Api::EX64VectorRegister::XMM1:
                 return UC_X86_REG_XMM1;
-            case Api::X64VectorRegister::Xmm2:
+            case Api::EX64VectorRegister::XMM2:
                 return UC_X86_REG_XMM2;
-            case Api::X64VectorRegister::Xmm3:
+            case Api::EX64VectorRegister::XMM3:
                 return UC_X86_REG_XMM3;
-            case Api::X64VectorRegister::Xmm4:
+            case Api::EX64VectorRegister::XMM4:
                 return UC_X86_REG_XMM4;
-            case Api::X64VectorRegister::Xmm5:
+            case Api::EX64VectorRegister::XMM5:
                 return UC_X86_REG_XMM5;
-            case Api::X64VectorRegister::Xmm6:
+            case Api::EX64VectorRegister::XMM6:
                 return UC_X86_REG_XMM6;
-            case Api::X64VectorRegister::Xmm7:
+            case Api::EX64VectorRegister::XMM7:
                 return UC_X86_REG_XMM7;
-            case Api::X64VectorRegister::Xmm8:
+            case Api::EX64VectorRegister::XMM8:
                 return UC_X86_REG_XMM8;
-            case Api::X64VectorRegister::Xmm9:
+            case Api::EX64VectorRegister::XMM9:
                 return UC_X86_REG_XMM9;
-            case Api::X64VectorRegister::Xmm10:
+            case Api::EX64VectorRegister::XMM10:
                 return UC_X86_REG_XMM10;
-            case Api::X64VectorRegister::Xmm11:
+            case Api::EX64VectorRegister::XMM11:
                 return UC_X86_REG_XMM11;
-            case Api::X64VectorRegister::Xmm12:
+            case Api::EX64VectorRegister::XMM12:
                 return UC_X86_REG_XMM12;
-            case Api::X64VectorRegister::Xmm13:
+            case Api::EX64VectorRegister::XMM13:
                 return UC_X86_REG_XMM13;
-            case Api::X64VectorRegister::Xmm14:
+            case Api::EX64VectorRegister::XMM14:
                 return UC_X86_REG_XMM14;
-            case Api::X64VectorRegister::Xmm15:
+            case Api::EX64VectorRegister::XMM15:
                 return UC_X86_REG_XMM15;
             }
 
             return UC_X86_REG_XMM0;
         }
 
-        [[nodiscard]] Api::Error MakeUnicornError(uc_err error, Api::GuestAddress address = 0)
+        [[nodiscard]] Api::Error MakeUnicornError(uc_err error, std::uint64_t address = 0)
         {
             return Api::MakeError(
-                Api::ErrorCode::ExecutionFault,
+                Api::EErrorCode::EXECUTION_FAULT,
                 uc_strerror(error),
-                address == 0 ? std::nullopt : std::optional<Api::GuestAddress>(address));
+                address == 0 ? std::nullopt : std::optional<std::uint64_t>(address));
         }
 
         class UnicornInvocation final : public Api::IInvocation, public Api::IExecutionControl
@@ -143,10 +143,10 @@ namespace Emul8::Adapters::Unicorn
 
             Api::InvocationResult Run() override
             {
-                if (m_state != Api::InvocationState::Ready)
+                if (m_state != Api::EInvocationState::READY)
                     return BuildResult();
 
-                m_state = Api::InvocationState::Running;
+                m_state = Api::EInvocationState::RUNNING;
                 m_runningSince = std::chrono::steady_clock::now();
                 m_hasRunningSince = true;
                 return Execute();
@@ -154,10 +154,10 @@ namespace Emul8::Adapters::Unicorn
 
             Api::InvocationResult Resume() override
             {
-                if (m_state != Api::InvocationState::Paused)
+                if (m_state != Api::EInvocationState::PAUSED)
                     return BuildResult();
 
-                m_state = Api::InvocationState::Running;
+                m_state = Api::EInvocationState::RUNNING;
                 m_runningSince = std::chrono::steady_clock::now();
                 m_hasRunningSince = true;
                 return Execute();
@@ -168,15 +168,12 @@ namespace Emul8::Adapters::Unicorn
                 return BuildResult();
             }
 
-            Api::Result<void> ReadMemory(Api::GuestAddress address, std::span<Api::Byte> destination) const override
+            Api::Result<void> ReadMemory(std::uint64_t address, std::span<std::byte> destination) const override
             {
                 return m_memorySpace.ReadMemory(address, destination);
             }
 
-            Api::Result<void> WriteMemory(
-                Api::GuestAddress address,
-                std::span<const Api::Byte> source,
-                Api::MirrorWriteMode writeMode) override
+            Api::Result<void> WriteMemory(std::uint64_t address, std::span<const std::byte> source, Api::EMirrorWriteMode writeMode) override
             {
                 const Api::Result<void> writeResult = m_memorySpace.WriteMemory(address, source, writeMode);
                 if (!writeResult)
@@ -185,10 +182,7 @@ namespace Emul8::Adapters::Unicorn
                 return RefreshDataAfterMemoryChange(address, source.size());
             }
 
-            Api::Result<void> PatchMemory(
-                Api::GuestAddress address,
-                std::span<const Api::Byte> source,
-                Api::MirrorWriteMode writeMode) override
+            Api::Result<void> PatchMemory(std::uint64_t address, std::span<const std::byte> source, Api::EMirrorWriteMode writeMode) override
             {
                 const Api::Result<void> patchResult = m_memorySpace.PatchMemory(address, source, writeMode);
                 if (!patchResult)
@@ -198,7 +192,7 @@ namespace Emul8::Adapters::Unicorn
                 if (!refreshResult)
                     return refreshResult;
 
-                if (m_state == Api::InvocationState::Running && OverlapsCurrentInstruction(address, source.size()))
+                if (m_state == Api::EInvocationState::RUNNING && OverlapsCurrentInstruction(address, source.size()))
                 {
                     m_restartRequested = true;
                     uc_emu_stop(m_engine);
@@ -207,7 +201,7 @@ namespace Emul8::Adapters::Unicorn
                 return Api::Result<void>::Success();
             }
 
-            Api::Result<void> InvalidateCode(Api::GuestAddress address, std::uint64_t size) override
+            Api::Result<void> InvalidateCode(std::uint64_t address, std::uint64_t size) override
             {
                 const Api::Result<void> rangeResult = ValidateAddressRange(address, size);
                 if (!rangeResult)
@@ -216,9 +210,9 @@ namespace Emul8::Adapters::Unicorn
                 if (size == 0)
                     return Api::Result<void>::Success();
 
-                const Api::GuestAddress firstPage = Api::AlignDown(address, Api::MemoryPageSize);
-                const Api::GuestAddress lastPage = Api::AlignDown(address + size - 1, Api::MemoryPageSize);
-                for (Api::GuestAddress pageAddress = firstPage;; pageAddress += Api::MemoryPageSize)
+                const std::uint64_t firstPage = Api::AlignDown(address, Api::MemoryPageSize);
+                const std::uint64_t lastPage = Api::AlignDown(address + size - 1, Api::MemoryPageSize);
+                for (std::uint64_t pageAddress = firstPage;; pageAddress += Api::MemoryPageSize)
                 {
                     const auto page = m_pages.find(pageAddress);
                     if (page != m_pages.end())
@@ -243,12 +237,12 @@ namespace Emul8::Adapters::Unicorn
 
             Api::Result<void> SetCpuState(const Api::X64CpuState& cpuState) override
             {
-                if (m_state != Api::InvocationState::Ready &&
-                    m_state != Api::InvocationState::Paused &&
-                    m_state != Api::InvocationState::Running)
+                if (m_state != Api::EInvocationState::READY &&
+                    m_state != Api::EInvocationState::PAUSED &&
+                    m_state != Api::EInvocationState::RUNNING)
                 {
                     return Api::Result<void>::Failure(
-                        Api::MakeError(Api::ErrorCode::InvalidState, "The CPU state cannot be changed after invocation termination"));
+                        Api::MakeError(Api::EErrorCode::INVALID_STATE, "The CPU state cannot be changed after invocation termination"));
                 }
 
                 const Api::Result<void> writeResult = WriteCpuState(cpuState);
@@ -259,14 +253,14 @@ namespace Emul8::Adapters::Unicorn
                 return Api::Result<void>::Success();
             }
 
-            Api::Result<void> SetRegister(Api::X64Register registerId, std::uint64_t value) override
+            Api::Result<void> SetRegister(Api::EX64Register registerId, std::uint64_t value) override
             {
-                if (m_state != Api::InvocationState::Ready &&
-                    m_state != Api::InvocationState::Paused &&
-                    m_state != Api::InvocationState::Running)
+                if (m_state != Api::EInvocationState::READY &&
+                    m_state != Api::EInvocationState::PAUSED &&
+                    m_state != Api::EInvocationState::RUNNING)
                 {
                     return Api::Result<void>::Failure(
-                        Api::MakeError(Api::ErrorCode::InvalidState, "A register cannot be changed after invocation termination"));
+                        Api::MakeError(Api::EErrorCode::INVALID_STATE, "A register cannot be changed after invocation termination"));
                 }
 
                 const uc_err writeResult = uc_reg_write(m_engine, ToUnicornRegister(registerId), &value);
@@ -277,26 +271,26 @@ namespace Emul8::Adapters::Unicorn
                 return Api::Result<void>::Success();
             }
 
-            Api::InvocationControlRequest GetPendingControlRequest() const override
+            Api::EInvocationControlRequest GetPendingControlRequest() const override
             {
                 return m_controlRequest;
             }
 
             Api::Result<void> RequestPause() override
             {
-                if (m_state != Api::InvocationState::Running)
-                    return Api::Result<void>::Failure(Api::MakeError(Api::ErrorCode::InvalidState, "Pause requires a running invocation"));
+                if (m_state != Api::EInvocationState::RUNNING)
+                    return Api::Result<void>::Failure(Api::MakeError(Api::EErrorCode::INVALID_STATE, "PAUSE requires a running invocation"));
 
-                m_controlRequest = Api::InvocationControlRequest::Pause;
+                m_controlRequest = Api::EInvocationControlRequest::PAUSE;
                 return Api::Result<void>::Success();
             }
 
             Api::Result<void> RequestStop() override
             {
-                if (m_state != Api::InvocationState::Running)
-                    return Api::Result<void>::Failure(Api::MakeError(Api::ErrorCode::InvalidState, "Stop requires a running invocation"));
+                if (m_state != Api::EInvocationState::RUNNING)
+                    return Api::Result<void>::Failure(Api::MakeError(Api::EErrorCode::INVALID_STATE, "STOP requires a running invocation"));
 
-                m_controlRequest = Api::InvocationControlRequest::Stop;
+                m_controlRequest = Api::EInvocationControlRequest::STOP;
                 return Api::Result<void>::Success();
             }
 
@@ -305,44 +299,44 @@ namespace Emul8::Adapters::Unicorn
                 if (IsMemoryEvent())
                 {
                     return Api::Result<void>::Failure(
-                        Api::MakeError(Api::ErrorCode::InvalidState, "Memory events cannot skip a partially executing instruction", m_currentInstructionPointer));
+                        Api::MakeError(Api::EErrorCode::INVALID_STATE, "Memory events cannot skip a partially executing instruction", m_currentInstructionPointer));
                 }
 
                 if (m_currentInstructionSize == 0)
                 {
                     return Api::Result<void>::Failure(
-                        Api::MakeError(Api::ErrorCode::InvalidState, "There is no current instruction to skip"));
+                        Api::MakeError(Api::EErrorCode::INVALID_STATE, "There is no current instruction to skip"));
                 }
 
-                m_controlRequest = Api::InvocationControlRequest::SkipInstruction;
+                m_controlRequest = Api::EInvocationControlRequest::SKIP_INSTRUCTION;
                 return Api::Result<void>::Success();
             }
 
-            Api::Result<void> RedirectCurrentInstruction(Api::GuestAddress address) override
+            Api::Result<void> RedirectCurrentInstruction(std::uint64_t address) override
             {
                 if (IsMemoryEvent())
                 {
                     return Api::Result<void>::Failure(
-                        Api::MakeError(Api::ErrorCode::InvalidState, "Memory events cannot redirect a partially executing instruction", m_currentInstructionPointer));
+                        Api::MakeError(Api::EErrorCode::INVALID_STATE, "Memory events cannot redirect a partially executing instruction", m_currentInstructionPointer));
                 }
 
                 m_redirectAddress = address;
-                m_controlRequest = m_activeEvent == Api::ExecutionEvent::BeforeCall
-                    ? Api::InvocationControlRequest::RedirectCall
-                    : Api::InvocationControlRequest::RedirectInstruction;
+                m_controlRequest = m_activeEvent == Api::EExecutionEvent::BEFORE_CALL
+                    ? Api::EInvocationControlRequest::REDIRECT_CALL
+                    : Api::EInvocationControlRequest::REDIRECT_INSTRUCTION;
                 return Api::Result<void>::Success();
             }
 
-            Api::Result<void> RedirectCurrentCall(Api::GuestAddress address) override
+            Api::Result<void> RedirectCurrentCall(std::uint64_t address) override
             {
-                if (m_activeEvent != Api::ExecutionEvent::BeforeCall)
+                if (m_activeEvent != Api::EExecutionEvent::BEFORE_CALL)
                 {
                     return Api::Result<void>::Failure(
-                        Api::MakeError(Api::ErrorCode::InvalidState, "A call redirect requires a call event", m_currentInstructionPointer));
+                        Api::MakeError(Api::EErrorCode::INVALID_STATE, "A call redirect requires a call event", m_currentInstructionPointer));
                 }
 
                 m_redirectAddress = address;
-                m_controlRequest = Api::InvocationControlRequest::RedirectCall;
+                m_controlRequest = Api::EInvocationControlRequest::REDIRECT_CALL;
                 return Api::Result<void>::Success();
             }
 
@@ -360,7 +354,7 @@ namespace Emul8::Adapters::Unicorn
 
             struct PendingMemoryWrite final
             {
-                Api::GuestAddress address = 0;
+                std::uint64_t address = 0;
                 std::uint32_t size = 0;
             };
 
@@ -411,13 +405,13 @@ namespace Emul8::Adapters::Unicorn
                 if (!m_memoryLayout.stackRange.IsValid() || m_memoryLayout.stackRange.size < 0x40)
                 {
                     return Api::Result<void>::Failure(
-                        Api::MakeError(Api::ErrorCode::InvalidArgument, "The invocation stack range is invalid", m_memoryLayout.stackRange.address));
+                        Api::MakeError(Api::EErrorCode::INVALID_ARGUMENT, "The invocation stack range is invalid", m_memoryLayout.stackRange.address));
                 }
 
                 if (m_memoryLayout.returnSentinelAddress == 0)
                 {
                     return Api::Result<void>::Failure(
-                        Api::MakeError(Api::ErrorCode::InvalidArgument, "A nonzero return sentinel address is required"));
+                        Api::MakeError(Api::EErrorCode::INVALID_ARGUMENT, "A nonzero return sentinel address is required"));
                 }
 
                 const auto sentinelRange = Api::AddressRange(
@@ -426,7 +420,7 @@ namespace Emul8::Adapters::Unicorn
                 if (!sentinelRange.IsValid() || sentinelRange.Overlaps(m_memoryLayout.stackRange))
                 {
                     return Api::Result<void>::Failure(
-                        Api::MakeError(Api::ErrorCode::InvalidArgument, "The return sentinel page overlaps the stack", m_memoryLayout.returnSentinelAddress));
+                        Api::MakeError(Api::EErrorCode::INVALID_ARGUMENT, "The return sentinel page overlaps the stack", m_memoryLayout.returnSentinelAddress));
                 }
 
                 if (m_memoryLayout.scratchRange.has_value())
@@ -434,13 +428,13 @@ namespace Emul8::Adapters::Unicorn
                     if (!m_memoryLayout.scratchRange->IsValid())
                     {
                         return Api::Result<void>::Failure(
-                            Api::MakeError(Api::ErrorCode::InvalidArgument, "The scratch range is invalid", m_memoryLayout.scratchRange->address));
+                            Api::MakeError(Api::EErrorCode::INVALID_ARGUMENT, "The scratch range is invalid", m_memoryLayout.scratchRange->address));
                     }
 
                     if (m_memoryLayout.scratchRange->Overlaps(m_memoryLayout.stackRange) || m_memoryLayout.scratchRange->Overlaps(sentinelRange))
                     {
                         return Api::Result<void>::Failure(
-                            Api::MakeError(Api::ErrorCode::InvalidArgument, "The scratch range overlaps another invocation-local range", m_memoryLayout.scratchRange->address));
+                            Api::MakeError(Api::EErrorCode::INVALID_ARGUMENT, "The scratch range overlaps another invocation-local range", m_memoryLayout.scratchRange->address));
                     }
                 }
 
@@ -491,7 +485,7 @@ namespace Emul8::Adapters::Unicorn
             {
                 Api::Result<void> rangeResult = m_memorySpace.AddLocalRange(
                     m_memoryLayout.stackRange,
-                    Api::MemoryPermission::Read | Api::MemoryPermission::Write);
+                    Api::EMemoryPermission::READ | Api::EMemoryPermission::WRITE);
                 if (!rangeResult)
                     return rangeResult;
 
@@ -499,7 +493,7 @@ namespace Emul8::Adapters::Unicorn
                 {
                     rangeResult = m_memorySpace.AddLocalRange(
                         *m_memoryLayout.scratchRange,
-                        Api::MemoryPermission::Read | Api::MemoryPermission::Write);
+                        Api::EMemoryPermission::READ | Api::EMemoryPermission::WRITE);
                     if (!rangeResult)
                         return rangeResult;
                 }
@@ -509,11 +503,11 @@ namespace Emul8::Adapters::Unicorn
                     Api::MemoryPageSize);
                 rangeResult = m_memorySpace.AddLocalRange(
                     sentinelRange,
-                    Api::MemoryPermission::Read | Api::MemoryPermission::Write | Api::MemoryPermission::Execute);
+                    Api::EMemoryPermission::READ | Api::EMemoryPermission::WRITE | Api::EMemoryPermission::EXECUTE);
                 if (!rangeResult)
                     return rangeResult;
 
-                const auto haltInstruction = std::array<Api::Byte, 1>{ static_cast<Api::Byte>(0xf4) };
+                const auto haltInstruction = std::array<std::byte, 1>{ static_cast<std::byte>(0xf4) };
                 return m_memorySpace.WriteGuestMemory(m_memoryLayout.returnSentinelAddress, haltInstruction);
             }
 
@@ -527,7 +521,7 @@ namespace Emul8::Adapters::Unicorn
 
                 if (const std::shared_ptr<Spi::IWindowsEnvironmentProvider>& environmentProvider = m_componentProfile.GetWindowsEnvironmentProvider())
                 {
-                    const Api::Result<std::optional<Api::GuestAddress>> tebResult = environmentProvider->GetThreadEnvironmentBlockAddress();
+                    const Api::Result<std::optional<std::uint64_t>> tebResult = environmentProvider->GetThreadEnvironmentBlockAddress();
                     if (!tebResult)
                         return Api::Result<void>::Failure(tebResult.Failure());
 
@@ -535,23 +529,23 @@ namespace Emul8::Adapters::Unicorn
                         cpuState.gsBase = *tebResult.Value();
                 }
 
-                const Api::GuestAddress alignedStackTop = Api::AlignDown(
+                const std::uint64_t alignedStackTop = Api::AlignDown(
                     m_memoryLayout.stackRange.address + m_memoryLayout.stackRange.size,
                     16);
-                if (alignedStackTop < m_memoryLayout.stackRange.address + sizeof(Api::GuestAddress))
+                if (alignedStackTop < m_memoryLayout.stackRange.address + sizeof(std::uint64_t))
                 {
                     return Api::Result<void>::Failure(
-                        Api::MakeError(Api::ErrorCode::InvalidArgument, "The stack range cannot hold a return address", m_memoryLayout.stackRange.address));
+                        Api::MakeError(Api::EErrorCode::INVALID_ARGUMENT, "The stack range cannot hold a return address", m_memoryLayout.stackRange.address));
                 }
 
-                const Api::GuestAddress stackPointer = alignedStackTop - sizeof(Api::GuestAddress);
-                if (!m_memoryLayout.stackRange.Contains(stackPointer, sizeof(Api::GuestAddress)))
+                const std::uint64_t stackPointer = alignedStackTop - sizeof(std::uint64_t);
+                if (!m_memoryLayout.stackRange.Contains(stackPointer, sizeof(std::uint64_t)))
                 {
                     return Api::Result<void>::Failure(
-                        Api::MakeError(Api::ErrorCode::InvalidArgument, "The initial stack pointer is outside the stack range", stackPointer));
+                        Api::MakeError(Api::EErrorCode::INVALID_ARGUMENT, "The initial stack pointer is outside the stack range", stackPointer));
                 }
 
-                std::array<Api::Byte, sizeof(Api::GuestAddress)> returnAddressBytes = { };
+                std::array<std::byte, sizeof(std::uint64_t)> returnAddressBytes = { };
                 std::memcpy(returnAddressBytes.data(), &m_memoryLayout.returnSentinelAddress, returnAddressBytes.size());
                 Api::Result<void> writeResult = m_memorySpace.WriteGuestMemory(stackPointer, returnAddressBytes);
                 if (!writeResult)
@@ -562,17 +556,17 @@ namespace Emul8::Adapters::Unicorn
                     if (stackWrite.bytes.empty())
                         continue;
 
-                    if (stackWrite.offset > std::numeric_limits<Api::GuestAddress>::max() - stackPointer)
+                    if (stackWrite.offset > std::numeric_limits<std::uint64_t>::max() - stackPointer)
                     {
                         return Api::Result<void>::Failure(
-                            Api::MakeError(Api::ErrorCode::InvalidArgument, "A stack argument address overflows", stackPointer));
+                            Api::MakeError(Api::EErrorCode::INVALID_ARGUMENT, "A stack argument address overflows", stackPointer));
                     }
 
-                    const Api::GuestAddress stackAddress = stackPointer + stackWrite.offset;
+                    const std::uint64_t stackAddress = stackPointer + stackWrite.offset;
                     if (!m_memoryLayout.stackRange.Contains(stackAddress, stackWrite.bytes.size()))
                     {
                         return Api::Result<void>::Failure(
-                            Api::MakeError(Api::ErrorCode::InvalidArgument, "A stack argument is outside the invocation stack", stackAddress));
+                            Api::MakeError(Api::EErrorCode::INVALID_ARGUMENT, "A stack argument is outside the invocation stack", stackAddress));
                     }
 
                     writeResult = m_memorySpace.WriteGuestMemory(stackAddress, stackWrite.bytes);
@@ -582,10 +576,10 @@ namespace Emul8::Adapters::Unicorn
 
                 for (const Api::RegisterAssignment& assignment : m_request.callFrame.registerAssignments)
                 {
-                    if (assignment.registerId == Api::X64Register::Rsp || assignment.registerId == Api::X64Register::Rip)
+                    if (assignment.registerId == Api::EX64Register::RSP || assignment.registerId == Api::EX64Register::RIP)
                     {
                         return Api::Result<void>::Failure(
-                            Api::MakeError(Api::ErrorCode::InvalidArgument, "A raw call frame cannot assign RSP or RIP"));
+                            Api::MakeError(Api::EErrorCode::INVALID_ARGUMENT, "A raw call frame cannot assign RSP or RIP"));
                     }
 
                     cpuState.SetRegister(assignment.registerId, assignment.value);
@@ -602,11 +596,11 @@ namespace Emul8::Adapters::Unicorn
 
             Api::InvocationResult Execute()
             {
-                while (m_state == Api::InvocationState::Running)
+                while (m_state == Api::EInvocationState::RUNNING)
                 {
                     if (HasTimedOut())
                     {
-                        SetTerminalState(Api::InvocationState::Stopped, Api::InvocationStopReason::TimeBudgetExceeded, std::nullopt);
+                        SetTerminalState(Api::EInvocationState::STOPPED, Api::EInvocationStopReason::TIME_BUDGET_EXCEEDED, std::nullopt);
                         break;
                     }
 
@@ -627,7 +621,7 @@ namespace Emul8::Adapters::Unicorn
                     if (!synchronizeResult)
                         break;
 
-                    if (m_state != Api::InvocationState::Running)
+                    if (m_state != Api::EInvocationState::RUNNING)
                         break;
 
                     if (m_restartRequested)
@@ -638,37 +632,37 @@ namespace Emul8::Adapters::Unicorn
                     if (timeoutQueryResult != UC_ERR_OK)
                     {
                         SetTerminalState(
-                            Api::InvocationState::Faulted,
-                            Api::InvocationStopReason::Faulted,
+                            Api::EInvocationState::FAULTED,
+                            Api::EInvocationStopReason::FAULTED,
                             MakeUnicornError(timeoutQueryResult, m_currentCpuState.rip));
                         break;
                     }
 
                     if (unicornTimedOut != 0 || HasTimedOut())
                     {
-                        SetTerminalState(Api::InvocationState::Stopped, Api::InvocationStopReason::TimeBudgetExceeded, std::nullopt);
+                        SetTerminalState(Api::EInvocationState::STOPPED, Api::EInvocationStopReason::TIME_BUDGET_EXCEEDED, std::nullopt);
                         break;
                     }
 
                     if (executionResult != UC_ERR_OK)
                     {
                         SetTerminalState(
-                            Api::InvocationState::Faulted,
-                            Api::InvocationStopReason::Faulted,
+                            Api::EInvocationState::FAULTED,
+                            Api::EInvocationStopReason::FAULTED,
                             MakeUnicornError(executionResult, m_currentCpuState.rip));
                         break;
                     }
 
                     if (m_executionLimits.maximumInstructions != 0 && m_executedInstructions >= m_executionLimits.maximumInstructions)
                     {
-                        SetTerminalState(Api::InvocationState::Stopped, Api::InvocationStopReason::InstructionBudgetExceeded, std::nullopt);
+                        SetTerminalState(Api::EInvocationState::STOPPED, Api::EInvocationStopReason::INSTRUCTION_BUDGET_EXCEEDED, std::nullopt);
                         break;
                     }
 
                     SetTerminalState(
-                        Api::InvocationState::Faulted,
-                        Api::InvocationStopReason::Faulted,
-                        Api::MakeError(Api::ErrorCode::ExecutionFault, "Unicorn stopped without a terminal execution event", m_currentCpuState.rip));
+                        Api::EInvocationState::FAULTED,
+                        Api::EInvocationStopReason::FAULTED,
+                        Api::MakeError(Api::EErrorCode::EXECUTION_FAULT, "Unicorn stopped without a terminal execution event", m_currentCpuState.rip));
                 }
 
                 return BuildResult();
@@ -733,7 +727,7 @@ namespace Emul8::Adapters::Unicorn
                 const Api::Result<void> readResult = ReadCpuState(cpuState);
                 if (!readResult)
                 {
-                    SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, readResult.Failure());
+                    SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, readResult.Failure());
                     return readResult;
                 }
 
@@ -743,27 +737,27 @@ namespace Emul8::Adapters::Unicorn
 
             Api::Result<void> ReadCpuState(Api::X64CpuState& cpuState) const
             {
-                const auto generalRegisters = std::array<std::pair<Api::X64Register, std::uint64_t*>, 20>{
-                    std::pair{Api::X64Register::Rax, &cpuState.rax},
-                    std::pair{Api::X64Register::Rbx, &cpuState.rbx},
-                    std::pair{Api::X64Register::Rcx, &cpuState.rcx},
-                    std::pair{Api::X64Register::Rdx, &cpuState.rdx},
-                    std::pair{Api::X64Register::Rsi, &cpuState.rsi},
-                    std::pair{Api::X64Register::Rdi, &cpuState.rdi},
-                    std::pair{Api::X64Register::Rbp, &cpuState.rbp},
-                    std::pair{Api::X64Register::Rsp, &cpuState.rsp},
-                    std::pair{Api::X64Register::R8, &cpuState.r8},
-                    std::pair{Api::X64Register::R9, &cpuState.r9},
-                    std::pair{Api::X64Register::R10, &cpuState.r10},
-                    std::pair{Api::X64Register::R11, &cpuState.r11},
-                    std::pair{Api::X64Register::R12, &cpuState.r12},
-                    std::pair{Api::X64Register::R13, &cpuState.r13},
-                    std::pair{Api::X64Register::R14, &cpuState.r14},
-                    std::pair{Api::X64Register::R15, &cpuState.r15},
-                    std::pair{Api::X64Register::Rip, &cpuState.rip},
-                    std::pair{Api::X64Register::Rflags, &cpuState.rflags},
-                    std::pair{Api::X64Register::FsBase, &cpuState.fsBase},
-                    std::pair{Api::X64Register::GsBase, &cpuState.gsBase} };
+                const auto generalRegisters = std::array<std::pair<Api::EX64Register, std::uint64_t*>, 20>{
+                    std::pair{Api::EX64Register::RAX, &cpuState.rax},
+                    std::pair{Api::EX64Register::RBX, &cpuState.rbx},
+                    std::pair{Api::EX64Register::RCX, &cpuState.rcx},
+                    std::pair{Api::EX64Register::RDX, &cpuState.rdx},
+                    std::pair{Api::EX64Register::RSI, &cpuState.rsi},
+                    std::pair{Api::EX64Register::RDI, &cpuState.rdi},
+                    std::pair{Api::EX64Register::RBP, &cpuState.rbp},
+                    std::pair{Api::EX64Register::RSP, &cpuState.rsp},
+                    std::pair{Api::EX64Register::R8, &cpuState.r8},
+                    std::pair{Api::EX64Register::R9, &cpuState.r9},
+                    std::pair{Api::EX64Register::R10, &cpuState.r10},
+                    std::pair{Api::EX64Register::R11, &cpuState.r11},
+                    std::pair{Api::EX64Register::R12, &cpuState.r12},
+                    std::pair{Api::EX64Register::R13, &cpuState.r13},
+                    std::pair{Api::EX64Register::R14, &cpuState.r14},
+                    std::pair{Api::EX64Register::R15, &cpuState.r15},
+                    std::pair{Api::EX64Register::RIP, &cpuState.rip},
+                    std::pair{Api::EX64Register::RFLAGS, &cpuState.rflags},
+                    std::pair{Api::EX64Register::FS_BASE, &cpuState.fsBase},
+                    std::pair{Api::EX64Register::GS_BASE, &cpuState.gsBase} };
 
                 for (const auto& [registerId, value] : generalRegisters)
                 {
@@ -776,7 +770,7 @@ namespace Emul8::Adapters::Unicorn
                 {
                     const uc_err readResult = uc_reg_read(
                         m_engine,
-                        ToUnicornVectorRegister(static_cast<Api::X64VectorRegister>(registerIndex)),
+                        ToUnicornVectorRegister(static_cast<Api::EX64VectorRegister>(registerIndex)),
                         cpuState.xmm[registerIndex].bytes.data());
                     if (readResult != UC_ERR_OK)
                         return Api::Result<void>::Failure(MakeUnicornError(readResult, m_currentInstructionPointer));
@@ -787,27 +781,27 @@ namespace Emul8::Adapters::Unicorn
 
             Api::Result<void> WriteCpuState(const Api::X64CpuState& cpuState) const
             {
-                const auto generalRegisters = std::array<std::pair<Api::X64Register, const std::uint64_t*>, 20>{
-                    std::pair{Api::X64Register::Rax, &cpuState.rax},
-                    std::pair{Api::X64Register::Rbx, &cpuState.rbx},
-                    std::pair{Api::X64Register::Rcx, &cpuState.rcx},
-                    std::pair{Api::X64Register::Rdx, &cpuState.rdx},
-                    std::pair{Api::X64Register::Rsi, &cpuState.rsi},
-                    std::pair{Api::X64Register::Rdi, &cpuState.rdi},
-                    std::pair{Api::X64Register::Rbp, &cpuState.rbp},
-                    std::pair{Api::X64Register::Rsp, &cpuState.rsp},
-                    std::pair{Api::X64Register::R8, &cpuState.r8},
-                    std::pair{Api::X64Register::R9, &cpuState.r9},
-                    std::pair{Api::X64Register::R10, &cpuState.r10},
-                    std::pair{Api::X64Register::R11, &cpuState.r11},
-                    std::pair{Api::X64Register::R12, &cpuState.r12},
-                    std::pair{Api::X64Register::R13, &cpuState.r13},
-                    std::pair{Api::X64Register::R14, &cpuState.r14},
-                    std::pair{Api::X64Register::R15, &cpuState.r15},
-                    std::pair{Api::X64Register::Rip, &cpuState.rip},
-                    std::pair{Api::X64Register::Rflags, &cpuState.rflags},
-                    std::pair{Api::X64Register::FsBase, &cpuState.fsBase},
-                    std::pair{Api::X64Register::GsBase, &cpuState.gsBase} };
+                const auto generalRegisters = std::array<std::pair<Api::EX64Register, const std::uint64_t*>, 20>{
+                    std::pair{Api::EX64Register::RAX, &cpuState.rax},
+                    std::pair{Api::EX64Register::RBX, &cpuState.rbx},
+                    std::pair{Api::EX64Register::RCX, &cpuState.rcx},
+                    std::pair{Api::EX64Register::RDX, &cpuState.rdx},
+                    std::pair{Api::EX64Register::RSI, &cpuState.rsi},
+                    std::pair{Api::EX64Register::RDI, &cpuState.rdi},
+                    std::pair{Api::EX64Register::RBP, &cpuState.rbp},
+                    std::pair{Api::EX64Register::RSP, &cpuState.rsp},
+                    std::pair{Api::EX64Register::R8, &cpuState.r8},
+                    std::pair{Api::EX64Register::R9, &cpuState.r9},
+                    std::pair{Api::EX64Register::R10, &cpuState.r10},
+                    std::pair{Api::EX64Register::R11, &cpuState.r11},
+                    std::pair{Api::EX64Register::R12, &cpuState.r12},
+                    std::pair{Api::EX64Register::R13, &cpuState.r13},
+                    std::pair{Api::EX64Register::R14, &cpuState.r14},
+                    std::pair{Api::EX64Register::R15, &cpuState.r15},
+                    std::pair{Api::EX64Register::RIP, &cpuState.rip},
+                    std::pair{Api::EX64Register::RFLAGS, &cpuState.rflags},
+                    std::pair{Api::EX64Register::FS_BASE, &cpuState.fsBase},
+                    std::pair{Api::EX64Register::GS_BASE, &cpuState.gsBase} };
 
                 for (const auto& [registerId, value] : generalRegisters)
                 {
@@ -820,7 +814,7 @@ namespace Emul8::Adapters::Unicorn
                 {
                     const uc_err writeResult = uc_reg_write(
                         m_engine,
-                        ToUnicornVectorRegister(static_cast<Api::X64VectorRegister>(registerIndex)),
+                        ToUnicornVectorRegister(static_cast<Api::EX64VectorRegister>(registerIndex)),
                         cpuState.xmm[registerIndex].bytes.data());
                     if (writeResult != UC_ERR_OK)
                         return Api::Result<void>::Failure(MakeUnicornError(writeResult, m_currentInstructionPointer));
@@ -829,9 +823,9 @@ namespace Emul8::Adapters::Unicorn
                 return Api::Result<void>::Success();
             }
 
-            Api::Result<void> EnsureMapped(Api::GuestAddress address)
+            Api::Result<void> EnsureMapped(std::uint64_t address)
             {
-                const Api::GuestAddress pageAddress = Api::AlignDown(address, Api::MemoryPageSize);
+                const std::uint64_t pageAddress = Api::AlignDown(address, Api::MemoryPageSize);
                 if (m_pages.contains(pageAddress))
                     return Api::Result<void>::Success();
 
@@ -839,7 +833,7 @@ namespace Emul8::Adapters::Unicorn
                 if (mapResult != UC_ERR_OK)
                     return Api::Result<void>::Failure(MakeUnicornError(mapResult, pageAddress));
 
-                std::array<Api::Byte, Api::MemoryPageSize> bytes = { };
+                std::array<std::byte, Api::MemoryPageSize> bytes = { };
                 const Api::Result<void> readResult = m_memorySpace.ReadBestEffort(pageAddress, bytes);
                 if (!readResult)
                     return readResult;
@@ -852,7 +846,7 @@ namespace Emul8::Adapters::Unicorn
                 return Api::Result<void>::Success();
             }
 
-            Api::Result<void> EnsureMappedRange(Api::GuestAddress address, std::uint64_t size)
+            Api::Result<void> EnsureMappedRange(std::uint64_t address, std::uint64_t size)
             {
                 const Api::Result<void> rangeResult = ValidateAddressRange(address, size);
                 if (!rangeResult)
@@ -861,9 +855,9 @@ namespace Emul8::Adapters::Unicorn
                 if (size == 0)
                     return Api::Result<void>::Success();
 
-                const Api::GuestAddress firstPage = Api::AlignDown(address, Api::MemoryPageSize);
-                const Api::GuestAddress lastPage = Api::AlignDown(address + size - 1, Api::MemoryPageSize);
-                for (Api::GuestAddress pageAddress = firstPage;; pageAddress += Api::MemoryPageSize)
+                const std::uint64_t firstPage = Api::AlignDown(address, Api::MemoryPageSize);
+                const std::uint64_t lastPage = Api::AlignDown(address + size - 1, Api::MemoryPageSize);
+                for (std::uint64_t pageAddress = firstPage;; pageAddress += Api::MemoryPageSize)
                 {
                     const Api::Result<void> mapResult = EnsureMapped(pageAddress);
                     if (!mapResult)
@@ -876,12 +870,12 @@ namespace Emul8::Adapters::Unicorn
                 return Api::Result<void>::Success();
             }
 
-            Api::Result<void> EnsureExecutablePage(Api::GuestAddress address, std::uint32_t accessSize)
+            Api::Result<void> EnsureExecutablePage(std::uint64_t address, std::uint32_t accessSize)
             {
                 const Api::Result<void> accessResult = m_memorySpace.CheckAccess(
                     address,
                     accessSize,
-                    Api::MemoryAccessType::Fetch);
+                    Api::EMemoryAccessType::FETCH);
                 if (!accessResult)
                     return accessResult;
 
@@ -889,10 +883,10 @@ namespace Emul8::Adapters::Unicorn
                 if (!mapResult)
                     return mapResult;
 
-                const Api::GuestAddress firstPage = Api::AlignDown(address, Api::MemoryPageSize);
-                const Api::GuestAddress lastPage = Api::AlignDown(address + accessSize - 1, Api::MemoryPageSize);
+                const std::uint64_t firstPage = Api::AlignDown(address, Api::MemoryPageSize);
+                const std::uint64_t lastPage = Api::AlignDown(address + accessSize - 1, Api::MemoryPageSize);
                 bool requiresRefresh = false;
-                for (Api::GuestAddress pageAddress = firstPage;; pageAddress += Api::MemoryPageSize)
+                for (std::uint64_t pageAddress = firstPage;; pageAddress += Api::MemoryPageSize)
                 {
                     if (!m_pages.at(pageAddress).executable)
                         requiresRefresh = true;
@@ -904,12 +898,12 @@ namespace Emul8::Adapters::Unicorn
                 if (!requiresRefresh)
                     return Api::Result<void>::Success();
 
-                std::vector<Api::Byte> instructionBytes(accessSize);
+                std::vector<std::byte> instructionBytes(accessSize);
                 const Api::Result<void> readableResult = m_memorySpace.ReadMemory(address, instructionBytes);
                 if (!readableResult)
                     return readableResult;
 
-                for (Api::GuestAddress pageAddress = firstPage;; pageAddress += Api::MemoryPageSize)
+                for (std::uint64_t pageAddress = firstPage;; pageAddress += Api::MemoryPageSize)
                 {
                     PageState& page = m_pages.at(pageAddress);
                     if (!page.executable)
@@ -928,7 +922,7 @@ namespace Emul8::Adapters::Unicorn
                 return Api::Result<void>::Success();
             }
 
-            Api::Result<void> RefreshAfterMemoryChange(Api::GuestAddress address, std::uint64_t size)
+            Api::Result<void> RefreshAfterMemoryChange(std::uint64_t address, std::uint64_t size)
             {
                 const Api::Result<void> rangeResult = ValidateAddressRange(address, size);
                 if (!rangeResult)
@@ -937,9 +931,9 @@ namespace Emul8::Adapters::Unicorn
                 if (size == 0)
                     return Api::Result<void>::Success();
 
-                const Api::GuestAddress firstPage = Api::AlignDown(address, Api::MemoryPageSize);
-                const Api::GuestAddress lastPage = Api::AlignDown(address + size - 1, Api::MemoryPageSize);
-                for (Api::GuestAddress pageAddress = firstPage;; pageAddress += Api::MemoryPageSize)
+                const std::uint64_t firstPage = Api::AlignDown(address, Api::MemoryPageSize);
+                const std::uint64_t lastPage = Api::AlignDown(address + size - 1, Api::MemoryPageSize);
+                for (std::uint64_t pageAddress = firstPage;; pageAddress += Api::MemoryPageSize)
                 {
                     if (m_pages.contains(pageAddress))
                     {
@@ -955,7 +949,7 @@ namespace Emul8::Adapters::Unicorn
                 return Api::Result<void>::Success();
             }
 
-            Api::Result<void> RefreshDataAfterMemoryChange(Api::GuestAddress address, std::uint64_t size)
+            Api::Result<void> RefreshDataAfterMemoryChange(std::uint64_t address, std::uint64_t size)
             {
                 const Api::Result<void> rangeResult = ValidateAddressRange(address, size);
                 if (!rangeResult)
@@ -964,9 +958,9 @@ namespace Emul8::Adapters::Unicorn
                 if (size == 0)
                     return Api::Result<void>::Success();
 
-                const Api::GuestAddress firstPage = Api::AlignDown(address, Api::MemoryPageSize);
-                const Api::GuestAddress lastPage = Api::AlignDown(address + size - 1, Api::MemoryPageSize);
-                for (Api::GuestAddress pageAddress = firstPage;; pageAddress += Api::MemoryPageSize)
+                const std::uint64_t firstPage = Api::AlignDown(address, Api::MemoryPageSize);
+                const std::uint64_t lastPage = Api::AlignDown(address + size - 1, Api::MemoryPageSize);
+                for (std::uint64_t pageAddress = firstPage;; pageAddress += Api::MemoryPageSize)
                 {
                     const auto page = m_pages.find(pageAddress);
                     if (page != m_pages.end() && !page->second.executable)
@@ -983,7 +977,7 @@ namespace Emul8::Adapters::Unicorn
                 return Api::Result<void>::Success();
             }
 
-            Api::Result<void> InvalidateMappedPages(Api::GuestAddress address, std::uint64_t size)
+            Api::Result<void> InvalidateMappedPages(std::uint64_t address, std::uint64_t size)
             {
                 const Api::Result<void> rangeResult = ValidateAddressRange(address, size);
                 if (!rangeResult)
@@ -992,9 +986,9 @@ namespace Emul8::Adapters::Unicorn
                 if (size == 0)
                     return Api::Result<void>::Success();
 
-                const Api::GuestAddress firstPage = Api::AlignDown(address, Api::MemoryPageSize);
-                const Api::GuestAddress lastPage = Api::AlignDown(address + size - 1, Api::MemoryPageSize);
-                for (Api::GuestAddress pageAddress = firstPage;; pageAddress += Api::MemoryPageSize)
+                const std::uint64_t firstPage = Api::AlignDown(address, Api::MemoryPageSize);
+                const std::uint64_t lastPage = Api::AlignDown(address + size - 1, Api::MemoryPageSize);
+                for (std::uint64_t pageAddress = firstPage;; pageAddress += Api::MemoryPageSize)
                 {
                     if (m_pages.contains(pageAddress))
                     {
@@ -1010,9 +1004,9 @@ namespace Emul8::Adapters::Unicorn
                 return Api::Result<void>::Success();
             }
 
-            Api::Result<void> RefreshPage(Api::GuestAddress pageAddress)
+            Api::Result<void> RefreshPage(std::uint64_t pageAddress)
             {
-                std::array<Api::Byte, Api::MemoryPageSize> bytes = { };
+                std::array<std::byte, Api::MemoryPageSize> bytes = { };
                 const Api::Result<void> readResult = m_memorySpace.ReadBestEffort(pageAddress, bytes);
                 if (!readResult)
                     return readResult;
@@ -1028,9 +1022,9 @@ namespace Emul8::Adapters::Unicorn
                 return Api::Result<void>::Success();
             }
 
-            Api::Result<void> InvalidateTranslationPage(Api::GuestAddress pageAddress)
+            Api::Result<void> InvalidateTranslationPage(std::uint64_t pageAddress)
             {
-                const Api::GuestAddress maximumAddress = std::numeric_limits<Api::GuestAddress>::max();
+                const std::uint64_t maximumAddress = std::numeric_limits<std::uint64_t>::max();
                 if (pageAddress > maximumAddress - (Api::MemoryPageSize - 1))
                 {
                     const uc_err cacheResult = uc_ctl_flush_tb(m_engine);
@@ -1047,15 +1041,15 @@ namespace Emul8::Adapters::Unicorn
                 return Api::Result<void>::Success();
             }
 
-            Api::Result<void> ValidateAddressRange(Api::GuestAddress address, std::uint64_t size) const
+            Api::Result<void> ValidateAddressRange(std::uint64_t address, std::uint64_t size) const
             {
                 if (size == 0)
                     return Api::Result<void>::Success();
 
-                if (address > std::numeric_limits<Api::GuestAddress>::max() - (size - 1))
+                if (address > std::numeric_limits<std::uint64_t>::max() - (size - 1))
                 {
                     return Api::Result<void>::Failure(
-                        Api::MakeError(Api::ErrorCode::InvalidArgument, "Guest address range overflows", address));
+                        Api::MakeError(Api::EErrorCode::INVALID_ARGUMENT, "Guest address range overflows", address));
                 }
 
                 return Api::Result<void>::Success();
@@ -1065,7 +1059,7 @@ namespace Emul8::Adapters::Unicorn
             {
                 for (const PendingMemoryWrite& pendingWrite : m_pendingMemoryWrites)
                 {
-                    std::vector<Api::Byte> bytes(pendingWrite.size);
+                    std::vector<std::byte> bytes(pendingWrite.size);
                     const uc_err readResult = uc_mem_read(
                         m_engine,
                         pendingWrite.address,
@@ -1074,21 +1068,21 @@ namespace Emul8::Adapters::Unicorn
                     if (readResult != UC_ERR_OK)
                     {
                         const Api::Error error = MakeUnicornError(readResult, pendingWrite.address);
-                        SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, error);
+                        SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, error);
                         return Api::Result<void>::Failure(error);
                     }
 
                     const Api::Result<void> writeResult = m_memorySpace.WriteGuestMemory(pendingWrite.address, bytes);
                     if (!writeResult)
                     {
-                        SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, writeResult.Failure());
+                        SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, writeResult.Failure());
                         return writeResult;
                     }
 
                     const Api::Result<void> invalidateResult = InvalidateMappedPages(pendingWrite.address, pendingWrite.size);
                     if (!invalidateResult)
                     {
-                        SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, invalidateResult.Failure());
+                        SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, invalidateResult.Failure());
                         return invalidateResult;
                     }
                 }
@@ -1097,11 +1091,11 @@ namespace Emul8::Adapters::Unicorn
                 return Api::Result<void>::Success();
             }
 
-            void HandleCode(Api::GuestAddress address, std::uint32_t size)
+            void HandleCode(std::uint64_t address, std::uint32_t size)
             {
                 m_currentInstructionPointer = address;
                 m_currentInstructionSize = size;
-                m_controlRequest = Api::InvocationControlRequest::None;
+                m_controlRequest = Api::EInvocationControlRequest::NONE;
                 m_redirectAddress.reset();
 
                 const Api::Result<void> pendingWriteResult = FlushPendingMemoryWrites();
@@ -1110,7 +1104,7 @@ namespace Emul8::Adapters::Unicorn
 
                 if (address == m_memoryLayout.returnSentinelAddress)
                 {
-                    SetTerminalState(Api::InvocationState::Returned, Api::InvocationStopReason::Returned, std::nullopt);
+                    SetTerminalState(Api::EInvocationState::RETURNED, Api::EInvocationStopReason::RETURNED, std::nullopt);
                     uc_emu_stop(m_engine);
                     return;
                 }
@@ -1118,10 +1112,10 @@ namespace Emul8::Adapters::Unicorn
                 const Api::Result<void> accessResult = m_memorySpace.CheckAccess(
                     address,
                     size,
-                    Api::MemoryAccessType::Fetch);
+                    Api::EMemoryAccessType::FETCH);
                 if (!accessResult)
                 {
-                    SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, accessResult.Failure());
+                    SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, accessResult.Failure());
                     uc_emu_stop(m_engine);
                     return;
                 }
@@ -1129,7 +1123,7 @@ namespace Emul8::Adapters::Unicorn
                 ++m_executedInstructions;
                 if (m_executionLimits.maximumInstructions != 0 && m_executedInstructions > m_executionLimits.maximumInstructions)
                 {
-                    SetTerminalState(Api::InvocationState::Stopped, Api::InvocationStopReason::InstructionBudgetExceeded, std::nullopt);
+                    SetTerminalState(Api::EInvocationState::STOPPED, Api::EInvocationStopReason::INSTRUCTION_BUDGET_EXCEEDED, std::nullopt);
                     uc_emu_stop(m_engine);
                     return;
                 }
@@ -1141,35 +1135,35 @@ namespace Emul8::Adapters::Unicorn
                 const Api::Result<DecodedInstruction> decodeResult = DecodeInstruction(address, size);
                 if (!decodeResult)
                 {
-                    SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, decodeResult.Failure());
+                    SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, decodeResult.Failure());
                     uc_emu_stop(m_engine);
                     return;
                 }
 
                 auto snapshot = Api::ExecutionSnapshot();
-                snapshot.event = Api::ExecutionEvent::BeforeInstruction;
+                snapshot.event = Api::EExecutionEvent::BEFORE_INSTRUCTION;
                 snapshot.cpuState = m_currentCpuState;
                 snapshot.instructionPointer = address;
                 snapshot.instructionSize = size;
 
-                m_activeEvent = Api::ExecutionEvent::BeforeInstruction;
+                m_activeEvent = Api::EExecutionEvent::BEFORE_INSTRUCTION;
                 if (!DispatchRules(snapshot) || ApplyControlRequest())
                     return;
 
                 const DecodedInstruction& decodedInstruction = decodeResult.Value();
                 if (decodedInstruction.instruction.mnemonic == ZYDIS_MNEMONIC_CALL)
                 {
-                    const Api::Result<std::optional<Api::GuestAddress>> targetResult = ResolveCallTarget(address, decodedInstruction);
+                    const Api::Result<std::optional<std::uint64_t>> targetResult = ResolveCallTarget(address, decodedInstruction);
                     if (!targetResult)
                     {
-                        SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, targetResult.Failure());
+                        SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, targetResult.Failure());
                         uc_emu_stop(m_engine);
                         return;
                     }
 
-                    snapshot.event = Api::ExecutionEvent::BeforeCall;
+                    snapshot.event = Api::EExecutionEvent::BEFORE_CALL;
                     snapshot.callTarget = targetResult.Value();
-                    m_activeEvent = Api::ExecutionEvent::BeforeCall;
+                    m_activeEvent = Api::EExecutionEvent::BEFORE_CALL;
                     if (!DispatchRules(snapshot) || ApplyControlRequest())
                         return;
 
@@ -1181,17 +1175,17 @@ namespace Emul8::Adapters::Unicorn
                             const Api::Result<Spi::ExternalCallResponse> responseResult = externalCallProvider->HandleCall(*snapshot.callTarget, *this, snapshot);
                             if (!responseResult)
                             {
-                                SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, responseResult.Failure());
+                                SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, responseResult.Failure());
                                 uc_emu_stop(m_engine);
                                 return;
                             }
 
-                            if (responseResult.Value().disposition == Spi::ExternalCallDisposition::ReturnToCaller)
-                                m_controlRequest = Api::InvocationControlRequest::SkipInstruction;
-                            else if (responseResult.Value().disposition == Spi::ExternalCallDisposition::Redirect)
+                            if (responseResult.Value().disposition == Spi::EExternalCallDisposition::RETURN_TO_CALLER)
+                                m_controlRequest = Api::EInvocationControlRequest::SKIP_INSTRUCTION;
+                            else if (responseResult.Value().disposition == Spi::EExternalCallDisposition::REDIRECT)
                             {
                                 m_redirectAddress = responseResult.Value().redirectAddress;
-                                m_controlRequest = Api::InvocationControlRequest::RedirectCall;
+                                m_controlRequest = Api::EInvocationControlRequest::REDIRECT_CALL;
                             }
 
                             if (ApplyControlRequest())
@@ -1201,15 +1195,15 @@ namespace Emul8::Adapters::Unicorn
                 }
                 else if (decodedInstruction.instruction.mnemonic == ZYDIS_MNEMONIC_RET)
                 {
-                    snapshot.event = Api::ExecutionEvent::BeforeReturn;
-                    m_activeEvent = Api::ExecutionEvent::BeforeReturn;
+                    snapshot.event = Api::EExecutionEvent::BEFORE_RETURN;
+                    m_activeEvent = Api::EExecutionEvent::BEFORE_RETURN;
                     if (!DispatchRules(snapshot) || ApplyControlRequest())
                         return;
                 }
                 else if (decodedInstruction.instruction.mnemonic == ZYDIS_MNEMONIC_SYSCALL)
                 {
-                    snapshot.event = Api::ExecutionEvent::BeforeSystemCall;
-                    m_activeEvent = Api::ExecutionEvent::BeforeSystemCall;
+                    snapshot.event = Api::EExecutionEvent::BEFORE_SYSTEM_CALL;
+                    m_activeEvent = Api::EExecutionEvent::BEFORE_SYSTEM_CALL;
                     if (!DispatchRules(snapshot) || ApplyControlRequest())
                         return;
 
@@ -1217,30 +1211,30 @@ namespace Emul8::Adapters::Unicorn
                     if (!systemCallProvider)
                     {
                         SetTerminalState(
-                            Api::InvocationState::Faulted,
-                            Api::InvocationStopReason::Faulted,
-                            Api::MakeError(Api::ErrorCode::UnsupportedSystemCall, "No system-call provider is configured", address));
+                            Api::EInvocationState::FAULTED,
+                            Api::EInvocationStopReason::FAULTED,
+                            Api::MakeError(Api::EErrorCode::UNSUPPORTED_SYSTEM_CALL, "No system-call provider is configured", address));
                         uc_emu_stop(m_engine);
                         return;
                     }
 
                     const std::uint64_t syscallFlags = m_currentCpuState.rflags;
                     const Api::Result<void> returnRegisterResult = SetRegister(
-                        Api::X64Register::Rcx,
+                        Api::EX64Register::RCX,
                         address + size);
                     if (!returnRegisterResult)
                     {
-                        SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, returnRegisterResult.Failure());
+                        SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, returnRegisterResult.Failure());
                         uc_emu_stop(m_engine);
                         return;
                     }
 
                     const Api::Result<void> flagsRegisterResult = SetRegister(
-                        Api::X64Register::R11,
+                        Api::EX64Register::R11,
                         syscallFlags);
                     if (!flagsRegisterResult)
                     {
-                        SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, flagsRegisterResult.Failure());
+                        SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, flagsRegisterResult.Failure());
                         uc_emu_stop(m_engine);
                         return;
                     }
@@ -1249,7 +1243,7 @@ namespace Emul8::Adapters::Unicorn
                     const Api::Result<bool> systemCallResult = systemCallProvider->HandleSystemCall(systemCallRequest, *this, snapshot);
                     if (!systemCallResult)
                     {
-                        SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, systemCallResult.Failure());
+                        SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, systemCallResult.Failure());
                         uc_emu_stop(m_engine);
                         return;
                     }
@@ -1257,15 +1251,15 @@ namespace Emul8::Adapters::Unicorn
                     if (!systemCallResult.Value())
                     {
                         SetTerminalState(
-                            Api::InvocationState::Faulted,
-                            Api::InvocationStopReason::Faulted,
-                            Api::MakeError(Api::ErrorCode::UnsupportedSystemCall, "The system-call provider did not handle the syscall", address));
+                            Api::EInvocationState::FAULTED,
+                            Api::EInvocationStopReason::FAULTED,
+                            Api::MakeError(Api::EErrorCode::UNSUPPORTED_SYSTEM_CALL, "The system-call provider did not handle the syscall", address));
                         uc_emu_stop(m_engine);
                         return;
                     }
 
-                    if (m_controlRequest == Api::InvocationControlRequest::None)
-                        m_controlRequest = Api::InvocationControlRequest::SkipInstruction;
+                    if (m_controlRequest == Api::EInvocationControlRequest::NONE)
+                        m_controlRequest = Api::EInvocationControlRequest::SKIP_INSTRUCTION;
 
                     if (ApplyControlRequest())
                         return;
@@ -1274,14 +1268,14 @@ namespace Emul8::Adapters::Unicorn
                 m_activeEvent.reset();
             }
 
-            void HandleMemory(uc_mem_type accessType, Api::GuestAddress address, std::uint32_t size, std::uint64_t value)
+            void HandleMemory(uc_mem_type accessType, std::uint64_t address, std::uint32_t size, std::uint64_t value)
             {
                 if (size == 0)
                 {
                     SetTerminalState(
-                        Api::InvocationState::Faulted,
-                        Api::InvocationStopReason::Faulted,
-                        Api::MakeError(Api::ErrorCode::InvalidArgument, "Unicorn reported a zero-sized memory access", address));
+                        Api::EInvocationState::FAULTED,
+                        Api::EInvocationStopReason::FAULTED,
+                        Api::MakeError(Api::EErrorCode::INVALID_ARGUMENT, "Unicorn reported a zero-sized memory access", address));
                     uc_emu_stop(m_engine);
                     return;
                 }
@@ -1291,18 +1285,18 @@ namespace Emul8::Adapters::Unicorn
                     const Api::Result<void> fetchResult = EnsureExecutablePage(address, size);
                     if (!fetchResult)
                     {
-                        SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, fetchResult.Failure());
+                        SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, fetchResult.Failure());
                         uc_emu_stop(m_engine);
                     }
 
                     return;
                 }
 
-                const Api::ExecutionEvent event = accessType == UC_MEM_READ
-                    ? Api::ExecutionEvent::BeforeMemoryRead
-                    : Api::ExecutionEvent::BeforeMemoryWrite;
+                const Api::EExecutionEvent event = accessType == UC_MEM_READ
+                    ? Api::EExecutionEvent::BEFORE_MEMORY_READ
+                    : Api::EExecutionEvent::BEFORE_MEMORY_WRITE;
                 m_activeEvent = event;
-                m_controlRequest = Api::InvocationControlRequest::None;
+                m_controlRequest = Api::EInvocationControlRequest::NONE;
                 m_redirectAddress.reset();
 
                 const Api::Result<void> stateResult = SynchronizeCpuState();
@@ -1314,7 +1308,7 @@ namespace Emul8::Adapters::Unicorn
                 snapshot.cpuState = m_currentCpuState;
                 snapshot.instructionPointer = m_currentInstructionPointer;
                 snapshot.instructionSize = m_currentInstructionSize;
-                snapshot.memoryAccessType = accessType == UC_MEM_READ ? Api::MemoryAccessType::Read : Api::MemoryAccessType::Write;
+                snapshot.memoryAccessType = accessType == UC_MEM_READ ? Api::EMemoryAccessType::READ : Api::EMemoryAccessType::WRITE;
                 snapshot.memoryAddress = address;
                 snapshot.memorySize = size;
                 snapshot.memoryValue = value;
@@ -1322,13 +1316,13 @@ namespace Emul8::Adapters::Unicorn
                 if (!DispatchRules(snapshot) || ApplyControlRequest())
                     return;
 
-                const Api::MemoryAccessType memoryAccessType = accessType == UC_MEM_READ
-                    ? Api::MemoryAccessType::Read
-                    : Api::MemoryAccessType::Write;
+                const Api::EMemoryAccessType memoryAccessType = accessType == UC_MEM_READ
+                    ? Api::EMemoryAccessType::READ
+                    : Api::EMemoryAccessType::WRITE;
                 const Api::Result<void> accessResult = m_memorySpace.CheckAccess(address, size, memoryAccessType);
                 if (!accessResult)
                 {
-                    SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, accessResult.Failure());
+                    SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, accessResult.Failure());
                     uc_emu_stop(m_engine);
                     return;
                 }
@@ -1338,16 +1332,16 @@ namespace Emul8::Adapters::Unicorn
                     const Api::Result<void> mapResult = EnsureMappedRange(address, size);
                     if (!mapResult)
                     {
-                        SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, mapResult.Failure());
+                        SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, mapResult.Failure());
                         uc_emu_stop(m_engine);
                         return;
                     }
 
-                    std::vector<Api::Byte> bytes(size);
+                    std::vector<std::byte> bytes(size);
                     const Api::Result<void> readResult = m_memorySpace.ReadMemory(address, bytes);
                     if (!readResult)
                     {
-                        SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, readResult.Failure());
+                        SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, readResult.Failure());
                         uc_emu_stop(m_engine);
                         return;
                     }
@@ -1355,7 +1349,7 @@ namespace Emul8::Adapters::Unicorn
                     const uc_err writeResult = uc_mem_write(m_engine, address, bytes.data(), bytes.size());
                     if (writeResult != UC_ERR_OK)
                     {
-                        SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, MakeUnicornError(writeResult, address));
+                        SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, MakeUnicornError(writeResult, address));
                         uc_emu_stop(m_engine);
                     }
                 }
@@ -1367,18 +1361,18 @@ namespace Emul8::Adapters::Unicorn
                 m_activeEvent.reset();
             }
 
-            bool HandleInvalidMemory(uc_mem_type accessType, Api::GuestAddress address, std::uint32_t size, std::uint64_t)
+            bool HandleInvalidMemory(uc_mem_type accessType, std::uint64_t address, std::uint32_t size, std::uint64_t)
             {
-                const Api::MemoryAccessType memoryAccessType =
+                const Api::EMemoryAccessType memoryAccessType =
                     accessType == UC_MEM_FETCH_UNMAPPED || accessType == UC_MEM_FETCH_PROT
-                    ? Api::MemoryAccessType::Fetch
+                    ? Api::EMemoryAccessType::FETCH
                     : accessType == UC_MEM_READ_UNMAPPED || accessType == UC_MEM_READ_PROT
-                    ? Api::MemoryAccessType::Read
-                    : Api::MemoryAccessType::Write;
+                    ? Api::EMemoryAccessType::READ
+                    : Api::EMemoryAccessType::WRITE;
                 const Api::Result<void> accessResult = m_memorySpace.CheckAccess(address, size, memoryAccessType);
                 if (!accessResult)
                 {
-                    SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, accessResult.Failure());
+                    SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, accessResult.Failure());
                     return false;
                 }
 
@@ -1391,16 +1385,16 @@ namespace Emul8::Adapters::Unicorn
                 if (mappingResult)
                     return true;
 
-                SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, mappingResult.Failure());
+                SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, mappingResult.Failure());
                 return false;
             }
 
-            Api::Result<DecodedInstruction> DecodeInstruction(Api::GuestAddress address, std::uint32_t size) const
+            Api::Result<DecodedInstruction> DecodeInstruction(std::uint64_t address, std::uint32_t size) const
             {
                 if (size == 0 || size > 15)
                 {
                     return Api::Result<DecodedInstruction>::Failure(
-                        Api::MakeError(Api::ErrorCode::DecodeFailed, "Unicorn reported an invalid x64 instruction length", address));
+                        Api::MakeError(Api::EErrorCode::DECODE_FAILED, "Unicorn reported an invalid x64 instruction length", address));
                 }
 
                 std::array<std::uint8_t, 15> bytes = { };
@@ -1413,7 +1407,7 @@ namespace Emul8::Adapters::Unicorn
                 if (!ZYAN_SUCCESS(initializeResult))
                 {
                     return Api::Result<DecodedInstruction>::Failure(
-                        Api::MakeError(Api::ErrorCode::DecodeFailed, "Zydis decoder initialization failed", address));
+                        Api::MakeError(Api::EErrorCode::DECODE_FAILED, "Zydis decoder initialization failed", address));
                 }
 
                 auto decodedInstruction = DecodedInstruction();
@@ -1426,69 +1420,64 @@ namespace Emul8::Adapters::Unicorn
                 if (!ZYAN_SUCCESS(decodeResult))
                 {
                     return Api::Result<DecodedInstruction>::Failure(
-                        Api::MakeError(Api::ErrorCode::DecodeFailed, "Zydis could not decode the Unicorn instruction", address));
+                        Api::MakeError(Api::EErrorCode::DECODE_FAILED, "Zydis could not decode the Unicorn instruction", address));
                 }
 
                 return Api::Result<DecodedInstruction>::Success(std::move(decodedInstruction));
             }
 
-            Api::Result<std::optional<Api::GuestAddress>> ResolveCallTarget(
-                Api::GuestAddress address,
-                const DecodedInstruction& decodedInstruction) const
+            Api::Result<std::optional<std::uint64_t>> ResolveCallTarget(std::uint64_t address, const DecodedInstruction& decodedInstruction) const
             {
                 if (decodedInstruction.instruction.operand_count_visible == 0)
-                    return Api::Result<std::optional<Api::GuestAddress>>::Success(std::nullopt);
+                    return Api::Result<std::optional<std::uint64_t>>::Success(std::nullopt);
 
                 const ZydisDecodedOperand& operand = decodedInstruction.operands[0];
                 if (operand.type == ZYDIS_OPERAND_TYPE_IMMEDIATE)
                 {
                     if (!operand.imm.is_relative)
-                        return Api::Result<std::optional<Api::GuestAddress>>::Success(operand.imm.value.u);
+                        return Api::Result<std::optional<std::uint64_t>>::Success(operand.imm.value.u);
 
                     const std::int64_t instructionEnd = static_cast<std::int64_t>(address + decodedInstruction.instruction.length);
-                    return Api::Result<std::optional<Api::GuestAddress>>::Success(
-                        static_cast<Api::GuestAddress>(instructionEnd + operand.imm.value.s));
+                    return Api::Result<std::optional<std::uint64_t>>::Success(
+                        static_cast<std::uint64_t>(instructionEnd + operand.imm.value.s));
                 }
 
                 if (operand.type == ZYDIS_OPERAND_TYPE_REGISTER)
                 {
                     const std::optional<std::uint64_t> registerValue = ReadZydisRegister(operand.reg.value, address, decodedInstruction.instruction.length);
                     if (!registerValue.has_value())
-                        return Api::Result<std::optional<Api::GuestAddress>>::Success(std::nullopt);
+                        return Api::Result<std::optional<std::uint64_t>>::Success(std::nullopt);
 
-                    return Api::Result<std::optional<Api::GuestAddress>>::Success(*registerValue);
+                    return Api::Result<std::optional<std::uint64_t>>::Success(*registerValue);
                 }
 
                 if (operand.type != ZYDIS_OPERAND_TYPE_MEMORY)
-                    return Api::Result<std::optional<Api::GuestAddress>>::Success(std::nullopt);
+                    return Api::Result<std::optional<std::uint64_t>>::Success(std::nullopt);
 
                 const std::optional<std::uint64_t> base = ReadZydisRegister(operand.mem.base, address, decodedInstruction.instruction.length);
                 const std::optional<std::uint64_t> index = ReadZydisRegister(operand.mem.index, address, decodedInstruction.instruction.length);
                 if (!base.has_value() && operand.mem.base != ZYDIS_REGISTER_NONE)
-                    return Api::Result<std::optional<Api::GuestAddress>>::Success(std::nullopt);
+                    return Api::Result<std::optional<std::uint64_t>>::Success(std::nullopt);
 
                 if (!index.has_value() && operand.mem.index != ZYDIS_REGISTER_NONE)
-                    return Api::Result<std::optional<Api::GuestAddress>>::Success(std::nullopt);
+                    return Api::Result<std::optional<std::uint64_t>>::Success(std::nullopt);
 
                 std::uint64_t effectiveAddress = base.value_or(0);
                 effectiveAddress += index.value_or(0) * operand.mem.scale;
                 if (operand.mem.disp.has_displacement)
                     effectiveAddress = static_cast<std::uint64_t>(static_cast<std::int64_t>(effectiveAddress) + operand.mem.disp.value);
 
-                std::array<Api::Byte, sizeof(Api::GuestAddress)> targetBytes = { };
+                std::array<std::byte, sizeof(std::uint64_t)> targetBytes = { };
                 const Api::Result<void> readResult = m_memorySpace.ReadMemory(effectiveAddress, targetBytes);
                 if (!readResult)
-                    return Api::Result<std::optional<Api::GuestAddress>>::Failure(readResult.Failure());
+                    return Api::Result<std::optional<std::uint64_t>>::Failure(readResult.Failure());
 
-                Api::GuestAddress targetAddress = 0;
+                std::uint64_t targetAddress = 0;
                 std::memcpy(&targetAddress, targetBytes.data(), targetBytes.size());
-                return Api::Result<std::optional<Api::GuestAddress>>::Success(targetAddress);
+                return Api::Result<std::optional<std::uint64_t>>::Success(targetAddress);
             }
 
-            std::optional<std::uint64_t> ReadZydisRegister(
-                ZydisRegister registerId,
-                Api::GuestAddress instructionAddress,
-                std::uint8_t instructionLength) const
+            std::optional<std::uint64_t> ReadZydisRegister(ZydisRegister registerId, std::uint64_t instructionAddress, std::uint8_t instructionLength) const
             {
                 switch (registerId)
                 {
@@ -1550,7 +1539,7 @@ namespace Emul8::Adapters::Unicorn
                         const Api::Result<bool> conditionResult = condition->Matches(snapshot, *this);
                         if (!conditionResult)
                         {
-                            SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, conditionResult.Failure());
+                            SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, conditionResult.Failure());
                             uc_emu_stop(m_engine);
                             return false;
                         }
@@ -1570,7 +1559,7 @@ namespace Emul8::Adapters::Unicorn
                         const Api::Result<void> actionResult = action->Apply(*this, snapshot);
                         if (!actionResult)
                         {
-                            SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, actionResult.Failure());
+                            SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, actionResult.Failure());
                             uc_emu_stop(m_engine);
                             return false;
                         }
@@ -1582,28 +1571,28 @@ namespace Emul8::Adapters::Unicorn
 
             bool ApplyControlRequest()
             {
-                if (m_restartRequested && m_controlRequest == Api::InvocationControlRequest::None)
+                if (m_restartRequested && m_controlRequest == Api::EInvocationControlRequest::NONE)
                     return true;
 
                 switch (m_controlRequest)
                 {
-                case Api::InvocationControlRequest::None:
+                case Api::EInvocationControlRequest::NONE:
                     return false;
-                case Api::InvocationControlRequest::Pause:
-                    SetTerminalState(Api::InvocationState::Paused, Api::InvocationStopReason::Paused, std::nullopt);
+                case Api::EInvocationControlRequest::PAUSE:
+                    SetTerminalState(Api::EInvocationState::PAUSED, Api::EInvocationStopReason::PAUSED, std::nullopt);
                     uc_emu_stop(m_engine);
                     return true;
-                case Api::InvocationControlRequest::Stop:
-                    SetTerminalState(Api::InvocationState::Stopped, Api::InvocationStopReason::Stopped, std::nullopt);
+                case Api::EInvocationControlRequest::STOP:
+                    SetTerminalState(Api::EInvocationState::STOPPED, Api::EInvocationStopReason::STOPPED, std::nullopt);
                     uc_emu_stop(m_engine);
                     return true;
-                case Api::InvocationControlRequest::SkipInstruction:
+                case Api::EInvocationControlRequest::SKIP_INSTRUCTION:
                 {
-                    const Api::GuestAddress nextAddress = m_currentInstructionPointer + m_currentInstructionSize;
-                    const Api::Result<void> registerResult = SetRegister(Api::X64Register::Rip, nextAddress);
+                    const std::uint64_t nextAddress = m_currentInstructionPointer + m_currentInstructionSize;
+                    const Api::Result<void> registerResult = SetRegister(Api::EX64Register::RIP, nextAddress);
                     if (!registerResult)
                     {
-                        SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, registerResult.Failure());
+                        SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, registerResult.Failure());
                         uc_emu_stop(m_engine);
                         return true;
                     }
@@ -1612,22 +1601,22 @@ namespace Emul8::Adapters::Unicorn
                     uc_emu_stop(m_engine);
                     return true;
                 }
-                case Api::InvocationControlRequest::RedirectInstruction:
+                case Api::EInvocationControlRequest::REDIRECT_INSTRUCTION:
                 {
                     if (!m_redirectAddress.has_value())
                     {
                         SetTerminalState(
-                            Api::InvocationState::Faulted,
-                            Api::InvocationStopReason::Faulted,
-                            Api::MakeError(Api::ErrorCode::InvalidState, "A redirect request has no target", m_currentInstructionPointer));
+                            Api::EInvocationState::FAULTED,
+                            Api::EInvocationStopReason::FAULTED,
+                            Api::MakeError(Api::EErrorCode::INVALID_STATE, "A redirect request has no target", m_currentInstructionPointer));
                         uc_emu_stop(m_engine);
                         return true;
                     }
 
-                    const Api::Result<void> registerResult = SetRegister(Api::X64Register::Rip, *m_redirectAddress);
+                    const Api::Result<void> registerResult = SetRegister(Api::EX64Register::RIP, *m_redirectAddress);
                     if (!registerResult)
                     {
-                        SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, registerResult.Failure());
+                        SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, registerResult.Failure());
                         uc_emu_stop(m_engine);
                         return true;
                     }
@@ -1636,52 +1625,52 @@ namespace Emul8::Adapters::Unicorn
                     uc_emu_stop(m_engine);
                     return true;
                 }
-                case Api::InvocationControlRequest::RedirectCall:
+                case Api::EInvocationControlRequest::REDIRECT_CALL:
                 {
                     if (!m_redirectAddress.has_value())
                     {
                         SetTerminalState(
-                            Api::InvocationState::Faulted,
-                            Api::InvocationStopReason::Faulted,
-                            Api::MakeError(Api::ErrorCode::InvalidState, "A call redirect request has no target", m_currentInstructionPointer));
+                            Api::EInvocationState::FAULTED,
+                            Api::EInvocationStopReason::FAULTED,
+                            Api::MakeError(Api::EErrorCode::INVALID_STATE, "A call redirect request has no target", m_currentInstructionPointer));
                         uc_emu_stop(m_engine);
                         return true;
                     }
 
-                    if (m_currentCpuState.rsp < sizeof(Api::GuestAddress))
+                    if (m_currentCpuState.rsp < sizeof(std::uint64_t))
                     {
                         SetTerminalState(
-                            Api::InvocationState::Faulted,
-                            Api::InvocationStopReason::Faulted,
-                            Api::MakeError(Api::ErrorCode::MemoryWriteFailed, "A call redirect cannot push a return address", m_currentCpuState.rsp));
+                            Api::EInvocationState::FAULTED,
+                            Api::EInvocationStopReason::FAULTED,
+                            Api::MakeError(Api::EErrorCode::MEMORY_WRITE_FAILED, "A call redirect cannot push a return address", m_currentCpuState.rsp));
                         uc_emu_stop(m_engine);
                         return true;
                     }
 
-                    const Api::GuestAddress returnAddress = m_currentInstructionPointer + m_currentInstructionSize;
-                    const Api::GuestAddress stackPointer = m_currentCpuState.rsp - sizeof(Api::GuestAddress);
-                    std::array<Api::Byte, sizeof(Api::GuestAddress)> returnAddressBytes = { };
+                    const std::uint64_t returnAddress = m_currentInstructionPointer + m_currentInstructionSize;
+                    const std::uint64_t stackPointer = m_currentCpuState.rsp - sizeof(std::uint64_t);
+                    std::array<std::byte, sizeof(std::uint64_t)> returnAddressBytes = { };
                     std::memcpy(returnAddressBytes.data(), &returnAddress, returnAddressBytes.size());
                     const Api::Result<void> writeResult = m_memorySpace.WriteGuestMemory(stackPointer, returnAddressBytes);
                     if (!writeResult)
                     {
-                        SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, writeResult.Failure());
+                        SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, writeResult.Failure());
                         uc_emu_stop(m_engine);
                         return true;
                     }
 
-                    const Api::Result<void> stackResult = SetRegister(Api::X64Register::Rsp, stackPointer);
+                    const Api::Result<void> stackResult = SetRegister(Api::EX64Register::RSP, stackPointer);
                     if (!stackResult)
                     {
-                        SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, stackResult.Failure());
+                        SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, stackResult.Failure());
                         uc_emu_stop(m_engine);
                         return true;
                     }
 
-                    const Api::Result<void> instructionResult = SetRegister(Api::X64Register::Rip, *m_redirectAddress);
+                    const Api::Result<void> instructionResult = SetRegister(Api::EX64Register::RIP, *m_redirectAddress);
                     if (!instructionResult)
                     {
-                        SetTerminalState(Api::InvocationState::Faulted, Api::InvocationStopReason::Faulted, instructionResult.Failure());
+                        SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, instructionResult.Failure());
                         uc_emu_stop(m_engine);
                         return true;
                     }
@@ -1698,10 +1687,10 @@ namespace Emul8::Adapters::Unicorn
             [[nodiscard]] bool IsMemoryEvent() const
             {
                 return m_activeEvent.has_value() &&
-                    (*m_activeEvent == Api::ExecutionEvent::BeforeMemoryRead || *m_activeEvent == Api::ExecutionEvent::BeforeMemoryWrite);
+                    (*m_activeEvent == Api::EExecutionEvent::BEFORE_MEMORY_READ || *m_activeEvent == Api::EExecutionEvent::BEFORE_MEMORY_WRITE);
             }
 
-            [[nodiscard]] bool OverlapsCurrentInstruction(Api::GuestAddress address, std::uint64_t size) const
+            [[nodiscard]] bool OverlapsCurrentInstruction(std::uint64_t address, std::uint64_t size) const
             {
                 if (m_currentInstructionSize == 0 || size == 0)
                     return false;
@@ -1711,12 +1700,9 @@ namespace Emul8::Adapters::Unicorn
                 return currentInstruction.Overlaps(changedRange);
             }
 
-            void SetTerminalState(
-                Api::InvocationState state,
-                Api::InvocationStopReason stopReason,
-                std::optional<Api::Error> error)
+            void SetTerminalState(Api::EInvocationState state, Api::EInvocationStopReason stopReason, std::optional<Api::Error> error)
             {
-                if (m_state == Api::InvocationState::Running && m_hasRunningSince)
+                if (m_state == Api::EInvocationState::RUNNING && m_hasRunningSince)
                 {
                     m_accumulatedRunningTime += std::chrono::duration_cast<std::chrono::microseconds>(
                         std::chrono::steady_clock::now() - m_runningSince);
@@ -1731,9 +1717,9 @@ namespace Emul8::Adapters::Unicorn
             void HandleCallbackException()
             {
                 SetTerminalState(
-                    Api::InvocationState::Faulted,
-                    Api::InvocationStopReason::Faulted,
-                    Api::MakeError(Api::ErrorCode::ExecutionFault, "A host callback threw an exception", m_currentInstructionPointer));
+                    Api::EInvocationState::FAULTED,
+                    Api::EInvocationStopReason::FAULTED,
+                    Api::MakeError(Api::EErrorCode::EXECUTION_FAULT, "A host callback threw an exception", m_currentInstructionPointer));
                 uc_emu_stop(m_engine);
             }
 
@@ -1812,16 +1798,16 @@ namespace Emul8::Adapters::Unicorn
             Api::InvocationRequest m_request = { };
             Core::MemorySpace m_memorySpace;
             uc_engine* m_engine = nullptr;
-            std::unordered_map<Api::GuestAddress, PageState> m_pages = { };
+            std::unordered_map<std::uint64_t, PageState> m_pages = { };
             std::vector<PendingMemoryWrite> m_pendingMemoryWrites = { };
             Api::X64CpuState m_currentCpuState = { };
-            Api::InvocationState m_state = { Api::InvocationState::Ready };
-            Api::InvocationStopReason m_stopReason = { Api::InvocationStopReason::None };
+            Api::EInvocationState m_state = { Api::EInvocationState::READY };
+            Api::EInvocationStopReason m_stopReason = { Api::EInvocationStopReason::NONE };
             std::optional<Api::Error> m_error = { };
-            std::optional<Api::ExecutionEvent> m_activeEvent = { };
-            Api::InvocationControlRequest m_controlRequest = { Api::InvocationControlRequest::None };
-            std::optional<Api::GuestAddress> m_redirectAddress = { };
-            Api::GuestAddress m_currentInstructionPointer = 0;
+            std::optional<Api::EExecutionEvent> m_activeEvent = { };
+            Api::EInvocationControlRequest m_controlRequest = { Api::EInvocationControlRequest::NONE };
+            std::optional<std::uint64_t> m_redirectAddress = { };
+            std::uint64_t m_currentInstructionPointer = 0;
             std::uint32_t m_currentInstructionSize = 0;
             std::uint64_t m_executedInstructions = 0;
             bool m_restartRequested = false;

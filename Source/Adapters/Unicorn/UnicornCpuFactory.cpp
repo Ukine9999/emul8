@@ -35,7 +35,7 @@ namespace Emul8::Adapters::Unicorn
                 if (!componentProfile.GetMemoryProvider())
                 {
                     return Api::Result<std::unique_ptr<Api::IInvocation>>::Failure(
-                        Api::MakeError(Api::ErrorCode::MissingComponent, "The effective component profile has no memory provider"));
+                        Api::MakeError(Api::EErrorCode::MISSING_COMPONENT, "The effective component profile has no memory provider"));
                 }
 
                 return CreateUnicornInvocation(componentProfile, memoryLayout, executionLimits, request);
@@ -51,7 +51,7 @@ namespace Emul8::Adapters::Unicorn
         if (!configuration.componentProfile.GetMemoryProvider())
         {
             return Api::Result<std::unique_ptr<Api::ICpu>>::Failure(
-                Api::MakeError(Api::ErrorCode::MissingComponent, "A CPU requires a memory provider"));
+                Api::MakeError(Api::EErrorCode::MISSING_COMPONENT, "A CPU requires a memory provider"));
         }
 
         std::unique_ptr<Api::ICpu> cpu(new UnicornCpu(configuration));

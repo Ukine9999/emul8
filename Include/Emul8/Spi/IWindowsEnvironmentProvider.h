@@ -1,18 +1,19 @@
 #pragma once
 
+#include <cstdint>
+
 #include <optional>
 
-#include <Emul8/Api/Export.h>
-#include <Emul8/Api/Result.h>
+#include <Emul8/Api/Core/Result.h>
 
 namespace Emul8::Spi
 {
-    class EMUL8_API IWindowsEnvironmentProvider
+    class IWindowsEnvironmentProvider
     {
     public:
         virtual ~IWindowsEnvironmentProvider() = default;
 
-        [[nodiscard]] virtual Api::Result<std::optional<Api::GuestAddress>> GetProcessEnvironmentBlockAddress() const = 0;
-        [[nodiscard]] virtual Api::Result<std::optional<Api::GuestAddress>> GetThreadEnvironmentBlockAddress() const = 0;
+        [[nodiscard]] virtual Api::Result<std::optional<std::uint64_t>> GetProcessEnvironmentBlockAddress() const = 0;
+        [[nodiscard]] virtual Api::Result<std::optional<std::uint64_t>> GetThreadEnvironmentBlockAddress() const = 0;
     };
 }

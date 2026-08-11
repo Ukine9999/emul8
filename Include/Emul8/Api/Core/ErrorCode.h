@@ -1,0 +1,29 @@
+#pragma once
+
+#include <cstdint>
+
+namespace Emul8::Api
+{
+    enum class EErrorCode : std::uint32_t
+    {
+        INVALID_ARGUMENT,
+        INVALID_STATE,
+        MISSING_COMPONENT,
+        MEMORY_UNAVAILABLE,
+        MEMORY_DENIED,
+        MEMORY_READ_FAILED,
+        MEMORY_WRITE_FAILED,
+        MEMORY_MAPPING_FAILED,
+        DECODE_FAILED,
+        EXECUTION_FAULT,
+        EXECUTION_STOPPED,
+        INSTRUCTION_BUDGET_EXCEEDED,
+        TIME_BUDGET_EXCEEDED,
+        UNSUPPORTED_INSTRUCTION,
+        UNSUPPORTED_SYSTEM_CALL,
+        RULE_FAILED,
+        EXTERNAL_CALL_FAILED,
+        WINDOWS_ENVIRONMENT_UNAVAILABLE,
+        MODULE_CATALOG_FAILED
+    };
+}
