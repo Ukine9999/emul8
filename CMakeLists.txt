@@ -4,7 +4,6 @@ project(Emul8 VERSION 0.1.0 LANGUAGES C CXX)
 
 include(FetchContent)
 include(CTest)
-include(Architecture.cmake)
 
 option(EMUL8_BUILD_TESTS "Build Emul8 tests" ${PROJECT_IS_TOP_LEVEL})
 option(EMUL8_WARNINGS_AS_ERRORS "Treat Emul8 warnings as errors" ON)
