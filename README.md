@@ -49,6 +49,7 @@ The public target is `Emul8::Emul8`. The current build also produces a determini
 ```cpp
 #include <Emul8/Api/Emul8.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -62,14 +63,10 @@ int main()
     if (!profileResult)
         return 1;
 
-    const Emul8::Api::InvocationMemoryLayout memoryLayout{
-        Emul8::Api::AddressRange{0x70000000, 0x10000},
-        std::nullopt,
-        0x71000000};
-    const Emul8::Api::CpuConfiguration configuration{
-        std::move(profileResult).TakeValue(),
-        memoryLayout,
-        Emul8::Api::ExecutionLimits{100000, 0}};
+    auto memoryRange = Emul8::Api::AddressRange(0x70000000, 0x10000);
+    auto memoryLayout = Emul8::Api::InvocationMemoryLayout(memoryRange, std::nullopt, 0x71000000);
+    auto executionLimits = Emul8::Api::ExecutionLimits(100000, 0);
+    auto configuration = Emul8::Api::CpuConfiguration(std::move(profileResult).TakeValue(), memoryLayout, executionLimits);
 
     auto cpuResult = Emul8::Api::CreateCpu(configuration);
     if (!cpuResult)
@@ -93,9 +90,9 @@ The target address and every memory range must be valid in the selected provider
 class MyMemoryProvider final : public Emul8::Spi::IMemoryProvider
 {
 public:
-    Emul8::Api::Result<Emul8::Api::MemoryRegion> QueryRegion(Emul8::Api::GuestAddress address) const override;
-    Emul8::Api::Result<void> ReadMemory(Emul8::Api::GuestAddress address, std::span<Emul8::Api::Byte> destination) const override;
-    Emul8::Api::Result<void> WriteMemory(Emul8::Api::GuestAddress address, std::span<const Emul8::Api::Byte> source) override;
+    Emul8::Api::Result<Emul8::Api::MemoryRegion> QueryRegion(std::uint64_t address) const override;
+    Emul8::Api::Result<void> ReadMemory(std::uint64_t address, std::span<std::byte> destination) const override;
+    Emul8::Api::Result<void> WriteMemory(std::uint64_t address, std::span<const std::byte> source) override;
 };
 ```
 
@@ -117,13 +114,13 @@ Profiles are immutable and reusable. Each root invocation receives a fresh overl
 ```cpp
 Emul8::Api::MemoryProfileBuilder builder;
 builder.AddReplacement(100, dataAddress, replacementBytes);
-builder.AddSparseOverlay(90, Emul8::Api::AddressRange{dataAddress, 0x100}, sparseBytes);
-builder.AddCopyOnWrite(80, Emul8::Api::AddressRange{dataAddress, 0x1000});
-builder.AddAlias(70, Emul8::Api::AddressRange{aliasAddress, 0x100}, otherProvider, sourceAddress);
+builder.AddSparseOverlay(90, Emul8::Api::AddressRange(dataAddress, 0x100), sparseBytes);
+builder.AddCopyOnWrite(80, Emul8::Api::AddressRange(dataAddress, 0x1000));
+builder.AddAlias(70, Emul8::Api::AddressRange(aliasAddress, 0x100), otherProvider, sourceAddress);
 auto profileResult = builder.Build();
 ```
 
-Higher priority wins. Equal-priority overlapping ranges are rejected. `LocalOnly` changes only the invocation view, `Forward` writes through to the selected provider, and `Deny` rejects the write.
+Higher priority wins. Equal-priority overlapping ranges are rejected. `EMirrorWriteMode::LOCAL_ONLY` changes only the invocation view, `EMirrorWriteMode::FORWARD` writes through to the selected provider, and `EMirrorWriteMode::DENY` rejects the write.
 
 ## Rules and interception
 
@@ -141,14 +138,4 @@ Remote processes are not suspended. Reads can be torn if the source process muta
 
 Each invocation is single-threaded and owns its Unicorn engine, registers, stack, scratch ranges, mappings, rules, and overlay state. Parallelism is achieved with independent CPU and invocation objects.
 
-The current backend supports Windows x64 only. Arbitrary ABI layouts should use `RawCallFrame`; typed Win64 helpers cover scalar and pointer arguments.
-
-## Tests
-
-The test executable covers nested execution, memory overlays, copy-on-write isolation, forwarded writes, conditional control, paused register edits, syscalls, external calls, import and module parsing, provider failures, permissions, and a real remote-process execution path.
-
-The remote fixture is a normal child process. The test reads its function bytes through `RemoteProcessMemoryProvider`, executes them in Unicorn, forwards the guest store into the child process, and waits for the child to verify the marker in its own memory.
-
-## License
-
-Emul8 is distributed under GPL-2.0-only because it links Unicorn, which is GPLv2. See [LICENSE](LICENSE).
+The current backend supports Windows x64 only.
