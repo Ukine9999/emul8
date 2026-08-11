@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstddef>
+
 #include <cstdint>
 
 #include <Emul8/Api/Emul8.h>

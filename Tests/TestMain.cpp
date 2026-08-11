@@ -35,33 +35,33 @@ namespace
             throw std::runtime_error(message);
     }
 
-    [[nodiscard]] std::vector<Emul8::Api::Byte> MakeBytes(std::initializer_list<std::uint8_t> values)
+    [[nodiscard]] std::vector<std::byte> MakeBytes(std::initializer_list<std::uint8_t> values)
     {
-        std::vector<Emul8::Api::Byte> bytes;
+        std::vector<std::byte> bytes;
         bytes.reserve(values.size());
         for (const std::uint8_t value : values)
-            bytes.push_back(static_cast<Emul8::Api::Byte>(value));
+            bytes.push_back(static_cast<std::byte>(value));
 
         return bytes;
     }
 
-    void StoreBytes(std::vector<Emul8::Api::Byte>& destination, std::size_t offset, const std::vector<Emul8::Api::Byte>& source)
+    void StoreBytes(std::vector<std::byte>& destination, std::size_t offset, const std::vector<std::byte>& source)
     {
         std::copy(source.begin(), source.end(), destination.begin() + static_cast<std::ptrdiff_t>(offset));
     }
 
-    void StoreSigned32(std::vector<Emul8::Api::Byte>& destination, std::size_t offset, std::int32_t value)
+    void StoreSigned32(std::vector<std::byte>& destination, std::size_t offset, std::int32_t value)
     {
-        std::array<Emul8::Api::Byte, sizeof(value)> bytes = { };
+        std::array<std::byte, sizeof(value)> bytes = { };
         std::memcpy(bytes.data(), &value, sizeof(value));
-        StoreBytes(destination, offset, std::vector<Emul8::Api::Byte>(bytes.begin(), bytes.end()));
+        StoreBytes(destination, offset, std::vector<std::byte>(bytes.begin(), bytes.end()));
     }
 
-    void StoreUnsigned64(std::vector<Emul8::Api::Byte>& destination, std::size_t offset, std::uint64_t value)
+    void StoreUnsigned64(std::vector<std::byte>& destination, std::size_t offset, std::uint64_t value)
     {
-        std::array<Emul8::Api::Byte, sizeof(value)> bytes = { };
+        std::array<std::byte, sizeof(value)> bytes = { };
         std::memcpy(bytes.data(), &value, sizeof(value));
-        StoreBytes(destination, offset, std::vector<Emul8::Api::Byte>(bytes.begin(), bytes.end()));
+        StoreBytes(destination, offset, std::vector<std::byte>(bytes.begin(), bytes.end()));
     }
 
     [[nodiscard]] Emul8::Api::InvocationMemoryLayout MakeMemoryLayout()
@@ -74,16 +74,16 @@ namespace
 
     [[nodiscard]] std::shared_ptr<BufferMemoryProvider> MakeProvider()
     {
-        constexpr Emul8::Api::GuestAddress codeAddress = 0x0000000000100000;
-        constexpr Emul8::Api::GuestAddress functionAAddress = codeAddress;
-        constexpr Emul8::Api::GuestAddress functionBAddress = codeAddress + 0x1000;
-        constexpr Emul8::Api::GuestAddress functionCAddress = codeAddress + 0x2000;
-        constexpr Emul8::Api::GuestAddress functionEAddress = codeAddress + 0x3100;
-        constexpr Emul8::Api::GuestAddress functionFAddress = codeAddress + 0x3200;
-        constexpr Emul8::Api::GuestAddress dataAddress = 0x0000000000200000;
-        constexpr Emul8::Api::GuestAddress wideDataAddress = 0x0000000000210000;
+        constexpr std::uint64_t codeAddress = 0x0000000000100000;
+        constexpr std::uint64_t functionAAddress = codeAddress;
+        constexpr std::uint64_t functionBAddress = codeAddress + 0x1000;
+        constexpr std::uint64_t functionCAddress = codeAddress + 0x2000;
+        constexpr std::uint64_t functionEAddress = codeAddress + 0x3100;
+        constexpr std::uint64_t functionFAddress = codeAddress + 0x3200;
+        constexpr std::uint64_t dataAddress = 0x0000000000200000;
+        constexpr std::uint64_t wideDataAddress = 0x0000000000210000;
 
-        std::vector<Emul8::Api::Byte> code(0x4000);
+        std::vector<std::byte> code(0x4000);
         StoreBytes(code, 0x0000, MakeBytes({0x48, 0x83, 0xec, 0x28, 0xe8}));
         StoreSigned32(code, 0x0005, static_cast<std::int32_t>(functionBAddress - (functionAAddress + 9)));
         StoreBytes(code, 0x0009, MakeBytes({0x48, 0x83, 0xc4, 0x28, 0xc3}));
@@ -106,22 +106,22 @@ namespace
         StoreSigned32(code, 0x370a, static_cast<std::int32_t>(dataAddress - (codeAddress + 0x3707 + 7)));
         StoreBytes(code, 0x370e, MakeBytes({0x48, 0x89, 0xd8, 0xc3}));
 
-        std::vector<Emul8::Api::Byte> data(sizeof(std::uint64_t));
+        std::vector<std::byte> data(sizeof(std::uint64_t));
         StoreUnsigned64(data, 0, 7);
 
         std::shared_ptr<BufferMemoryProvider> provider = std::make_shared<BufferMemoryProvider>();
         provider->AddRegion(
             codeAddress,
             std::move(code),
-            Emul8::Api::MemoryPermission::Read | Emul8::Api::MemoryPermission::Write | Emul8::Api::MemoryPermission::Execute);
+            Emul8::Api::EMemoryPermission::READ | Emul8::Api::EMemoryPermission::WRITE | Emul8::Api::EMemoryPermission::EXECUTE);
         provider->AddRegion(
             dataAddress,
             std::move(data),
-            Emul8::Api::MemoryPermission::Read | Emul8::Api::MemoryPermission::Write);
+            Emul8::Api::EMemoryPermission::READ | Emul8::Api::EMemoryPermission::WRITE);
         provider->AddRegion(
             wideDataAddress,
-            std::vector<Emul8::Api::Byte>(16),
-            Emul8::Api::MemoryPermission::Read | Emul8::Api::MemoryPermission::Write);
+            std::vector<std::byte>(16),
+            Emul8::Api::EMemoryPermission::READ | Emul8::Api::EMemoryPermission::WRITE);
         return provider;
     }
 
@@ -145,8 +145,8 @@ namespace
 
     void TestNestedConcreteCall()
     {
-        constexpr Emul8::Api::GuestAddress functionAAddress = 0x0000000000100000;
-        constexpr Emul8::Api::GuestAddress functionBAddress = 0x0000000000101000;
+        constexpr std::uint64_t functionAAddress = 0x0000000000100000;
+        constexpr std::uint64_t functionBAddress = 0x0000000000101000;
         const std::shared_ptr<BufferMemoryProvider> provider = MakeProvider();
         const Emul8::Api::ComponentProfile profile = MakeProfile(provider);
         std::unique_ptr<Emul8::Api::ICpu> cpu = MakeCpu(profile);
@@ -163,8 +163,8 @@ namespace
 
     void TestMemoryReplacement()
     {
-        constexpr Emul8::Api::GuestAddress functionCAddress = 0x0000000000102000;
-        constexpr Emul8::Api::GuestAddress dataAddress = 0x0000000000200000;
+        constexpr std::uint64_t functionCAddress = 0x0000000000102000;
+        constexpr std::uint64_t dataAddress = 0x0000000000200000;
         const std::shared_ptr<BufferMemoryProvider> provider = MakeProvider();
 
         Emul8::Api::MemoryProfileBuilder builder;
@@ -184,7 +184,7 @@ namespace
 
     void TestPatchPauseAndResume()
     {
-        constexpr Emul8::Api::GuestAddress functionDAddress = 0x0000000000103000;
+        constexpr std::uint64_t functionDAddress = 0x0000000000103000;
         const std::shared_ptr<BufferMemoryProvider> provider = MakeProvider();
         const std::shared_ptr<bool> alreadyPaused = std::make_shared<bool>(false);
 
@@ -205,7 +205,7 @@ namespace
         const std::shared_ptr<const Emul8::Api::IExecutionAction> pauseAction = std::make_shared<Emul8::Api::PauseExecutionAction>();
 
         Emul8::Api::Result<Emul8::Api::ExecutionRule> ruleResult = Emul8::Api::ExecutionRule::Create(
-            Emul8::Api::ExecutionEvent::BeforeInstruction,
+            Emul8::Api::EExecutionEvent::BEFORE_INSTRUCTION,
             {condition},
             {markAction, patchAction, pauseAction});
         Require(ruleResult.IsSuccess(), "execution rule creation failed");
@@ -222,33 +222,33 @@ namespace
         std::unique_ptr<Emul8::Api::IInvocation> invocation = std::move(invocationResult).TakeValue();
 
         const Emul8::Api::InvocationResult pauseResult = invocation->Run();
-        Require(pauseResult.state == Emul8::Api::InvocationState::Paused, "conditional patch did not pause the invocation");
+        Require(pauseResult.state == Emul8::Api::EInvocationState::PAUSED, "conditional patch did not pause the invocation");
         Require(pauseResult.cpuState.rip == functionDAddress, "paused invocation did not preserve the patched instruction address");
 
         const Emul8::Api::InvocationResult returnResult = invocation->Resume();
-        Require(returnResult.stopReason == Emul8::Api::InvocationStopReason::Returned, "resumed invocation did not return");
+        Require(returnResult.stopReason == Emul8::Api::EInvocationStopReason::RETURNED, "resumed invocation did not return");
         Require(returnResult.cpuState.rax == 42, "patched current instruction did not execute after resume");
     }
 
     void TestTypedConditions()
     {
-        constexpr Emul8::Api::GuestAddress functionDAddress = 0x0000000000103000;
-        constexpr Emul8::Api::GuestAddress dataAddress = 0x0000000000200000;
+        constexpr std::uint64_t functionDAddress = 0x0000000000103000;
+        constexpr std::uint64_t dataAddress = 0x0000000000200000;
         const std::shared_ptr<BufferMemoryProvider> provider = MakeProvider();
 
         const std::shared_ptr<const Emul8::Api::IExecutionCondition> addressCondition =
             std::make_shared<Emul8::Api::InstructionAddressCondition>(functionDAddress);
         const std::shared_ptr<const Emul8::Api::IExecutionCondition> registerCondition =
-            std::make_shared<Emul8::Api::RegisterEqualsCondition>(Emul8::Api::X64Register::Rax, 1);
+            std::make_shared<Emul8::Api::RegisterEqualsCondition>(Emul8::Api::EX64Register::RAX, 1);
         const std::shared_ptr<const Emul8::Api::IExecutionCondition> memoryCondition =
             std::make_shared<Emul8::Api::MemoryPatternCondition>(dataAddress, MakeBytes({7, 0, 0, 0, 0, 0, 0, 0}));
         const std::shared_ptr<const Emul8::Api::IExecutionAction> registerAction =
-            std::make_shared<Emul8::Api::SetRegisterAction>(Emul8::Api::X64Register::Rax, 42);
+            std::make_shared<Emul8::Api::SetRegisterAction>(Emul8::Api::EX64Register::RAX, 42);
         const std::shared_ptr<const Emul8::Api::IExecutionAction> patchAction =
             std::make_shared<Emul8::Api::PatchMemoryAction>(functionDAddress, MakeBytes({0x48, 0xc7, 0xc0, 0x2a, 0x00, 0x00, 0x00}));
 
         Emul8::Api::Result<Emul8::Api::ExecutionRule> ruleResult = Emul8::Api::ExecutionRule::Create(
-            Emul8::Api::ExecutionEvent::BeforeInstruction,
+            Emul8::Api::EExecutionEvent::BEFORE_INSTRUCTION,
             {addressCondition, registerCondition, memoryCondition},
             {registerAction, patchAction});
         Require(ruleResult.IsSuccess(), "typed condition rule creation failed");
@@ -267,15 +267,15 @@ namespace
         Require(invocationResult.IsSuccess(), "typed condition invocation creation failed");
         std::unique_ptr<Emul8::Api::IInvocation> invocation = std::move(invocationResult).TakeValue();
         const Emul8::Api::InvocationResult result = invocation->Run();
-        Require(result.stopReason == Emul8::Api::InvocationStopReason::Returned, "typed condition invocation did not return");
+        Require(result.stopReason == Emul8::Api::EInvocationStopReason::RETURNED, "typed condition invocation did not return");
         Require(result.cpuState.rax == 42, "typed conditions did not select the patch action");
     }
 
     void TestRedirectedCallContinuation()
     {
-        constexpr Emul8::Api::GuestAddress functionEAddress = 0x0000000000103100;
-        constexpr Emul8::Api::GuestAddress functionFAddress = 0x0000000000103200;
-        constexpr Emul8::Api::GuestAddress functionGAddress = 0x0000000000103300;
+        constexpr std::uint64_t functionEAddress = 0x0000000000103100;
+        constexpr std::uint64_t functionFAddress = 0x0000000000103200;
+        constexpr std::uint64_t functionGAddress = 0x0000000000103300;
         const std::shared_ptr<BufferMemoryProvider> provider = MakeProvider();
         const std::shared_ptr<const Emul8::Api::IExecutionCondition> targetCondition =
             std::make_shared<Emul8::Api::CallTargetCondition>(functionFAddress);
@@ -285,7 +285,7 @@ namespace
             std::make_shared<Emul8::Api::ReplaceCallAction>(redirectAction);
 
         Emul8::Api::Result<Emul8::Api::ExecutionRule> ruleResult = Emul8::Api::ExecutionRule::Create(
-            Emul8::Api::ExecutionEvent::BeforeCall,
+            Emul8::Api::EExecutionEvent::BEFORE_CALL,
             {targetCondition},
             {replacementAction});
         Require(ruleResult.IsSuccess(), "redirect rule creation failed");
@@ -300,14 +300,14 @@ namespace
         Require(invocationResult.IsSuccess(), "redirect invocation creation failed");
         std::unique_ptr<Emul8::Api::IInvocation> invocation = std::move(invocationResult).TakeValue();
         const Emul8::Api::InvocationResult result = invocation->Run();
-        Require(result.stopReason == Emul8::Api::InvocationStopReason::Returned, "redirected call did not return");
+        Require(result.stopReason == Emul8::Api::EInvocationStopReason::RETURNED, "redirected call did not return");
         Require(result.cpuState.rax == 78, "redirected call did not execute the caller continuation");
     }
 
     void TestExternalCallProvider()
     {
-        constexpr Emul8::Api::GuestAddress functionEAddress = 0x0000000000103100;
-        constexpr Emul8::Api::GuestAddress functionFAddress = 0x0000000000103200;
+        constexpr std::uint64_t functionEAddress = 0x0000000000103100;
+        constexpr std::uint64_t functionFAddress = 0x0000000000103200;
         const std::shared_ptr<BufferMemoryProvider> provider = MakeProvider();
         const std::shared_ptr<ReturningExternalCallProvider> externalCallProvider = std::make_shared<ReturningExternalCallProvider>(functionFAddress);
         const Emul8::Api::ComponentProfile profile = MakeProfile(provider).WithExternalCallProvider(externalCallProvider);
@@ -322,23 +322,23 @@ namespace
     void TestWindowsEnvironmentProviders()
     {
         const Emul8::Adapters::Windows::CurrentProcessWindowsEnvironmentProvider currentProvider;
-        const Emul8::Api::Result<std::optional<Emul8::Api::GuestAddress>> currentPebResult = currentProvider.GetProcessEnvironmentBlockAddress();
-        const Emul8::Api::Result<std::optional<Emul8::Api::GuestAddress>> currentTebResult = currentProvider.GetThreadEnvironmentBlockAddress();
+        const Emul8::Api::Result<std::optional<std::uint64_t>> currentPebResult = currentProvider.GetProcessEnvironmentBlockAddress();
+        const Emul8::Api::Result<std::optional<std::uint64_t>> currentTebResult = currentProvider.GetThreadEnvironmentBlockAddress();
         Require(currentPebResult.IsSuccess() && currentPebResult.Value().has_value(), "current PEB provider returned no address");
         Require(currentTebResult.IsSuccess() && currentTebResult.Value().has_value(), "current TEB provider returned no address");
 
         const Emul8::Adapters::Windows::RemoteProcessWindowsEnvironmentProvider remoteProvider(0x12345000, 0x12346000);
-        const Emul8::Api::Result<std::optional<Emul8::Api::GuestAddress>> remotePebResult = remoteProvider.GetProcessEnvironmentBlockAddress();
-        const Emul8::Api::Result<std::optional<Emul8::Api::GuestAddress>> remoteTebResult = remoteProvider.GetThreadEnvironmentBlockAddress();
-        Require(remotePebResult.IsSuccess() && remotePebResult.Value() == std::optional<Emul8::Api::GuestAddress>(0x12345000), "remote PEB address was not preserved");
-        Require(remoteTebResult.IsSuccess() && remoteTebResult.Value() == std::optional<Emul8::Api::GuestAddress>(0x12346000), "remote TEB address was not preserved");
+        const Emul8::Api::Result<std::optional<std::uint64_t>> remotePebResult = remoteProvider.GetProcessEnvironmentBlockAddress();
+        const Emul8::Api::Result<std::optional<std::uint64_t>> remoteTebResult = remoteProvider.GetThreadEnvironmentBlockAddress();
+        Require(remotePebResult.IsSuccess() && remotePebResult.Value() == std::optional<std::uint64_t>(0x12345000), "remote PEB address was not preserved");
+        Require(remoteTebResult.IsSuccess() && remoteTebResult.Value() == std::optional<std::uint64_t>(0x12346000), "remote TEB address was not preserved");
     }
 
     void TestWindowsImportCatalog()
     {
         const std::shared_ptr<Emul8::Adapters::Windows::CurrentProcessMemoryProvider> memoryProvider =
             std::make_shared<Emul8::Adapters::Windows::CurrentProcessMemoryProvider>();
-        const Emul8::Api::GuestAddress moduleBaseAddress = reinterpret_cast<Emul8::Api::GuestAddress>(GetModuleHandleW(nullptr));
+        const std::uint64_t moduleBaseAddress = reinterpret_cast<std::uint64_t>(GetModuleHandleW(nullptr));
         Require(moduleBaseAddress != 0, "test module base lookup failed");
 
         const Emul8::Adapters::Windows::WindowsImportCatalog catalog(*memoryProvider, moduleBaseAddress);
@@ -366,15 +366,15 @@ namespace
 
     void TestWindowsModuleCatalog()
     {
-        constexpr Emul8::Api::GuestAddress wireBaseAddress = 0x0000000000500000;
-        constexpr Emul8::Api::GuestAddress ldrAddress = wireBaseAddress + 0x1000;
-        constexpr Emul8::Api::GuestAddress listHeadAddress = ldrAddress + 0x20;
-        constexpr Emul8::Api::GuestAddress entryAddress = wireBaseAddress + 0x2000;
-        constexpr Emul8::Api::GuestAddress linkAddress = entryAddress + 0x10;
-        constexpr Emul8::Api::GuestAddress baseNameAddress = wireBaseAddress + 0x3000;
-        constexpr Emul8::Api::GuestAddress fullPathAddress = wireBaseAddress + 0x3100;
+        constexpr std::uint64_t wireBaseAddress = 0x0000000000500000;
+        constexpr std::uint64_t ldrAddress = wireBaseAddress + 0x1000;
+        constexpr std::uint64_t listHeadAddress = ldrAddress + 0x20;
+        constexpr std::uint64_t entryAddress = wireBaseAddress + 0x2000;
+        constexpr std::uint64_t linkAddress = entryAddress + 0x10;
+        constexpr std::uint64_t baseNameAddress = wireBaseAddress + 0x3000;
+        constexpr std::uint64_t fullPathAddress = wireBaseAddress + 0x3100;
 
-        std::vector<Emul8::Api::Byte> memory(0x4000);
+        std::vector<std::byte> memory(0x4000);
         StoreUnsigned64(memory, 0x18, ldrAddress);
         StoreUnsigned64(memory, 0x1020, linkAddress);
         StoreUnsigned64(memory, 0x1028, linkAddress);
@@ -385,8 +385,8 @@ namespace
         StoreUnsigned64(memory, 0x2000 + 0x58 + 0x8, baseNameAddress);
         const std::wstring baseName = L"fixture.dll";
         const std::wstring fullPath = L"C:\\fixture\\fixture.dll";
-        StoreBytes(memory, 0x3000, std::vector<Emul8::Api::Byte>(reinterpret_cast<const Emul8::Api::Byte*>(baseName.data()), reinterpret_cast<const Emul8::Api::Byte*>(baseName.data()) + baseName.size() * sizeof(wchar_t)));
-        StoreBytes(memory, 0x3100, std::vector<Emul8::Api::Byte>(reinterpret_cast<const Emul8::Api::Byte*>(fullPath.data()), reinterpret_cast<const Emul8::Api::Byte*>(fullPath.data()) + fullPath.size() * sizeof(wchar_t)));
+        StoreBytes(memory, 0x3000, std::vector<std::byte>(reinterpret_cast<const std::byte*>(baseName.data()), reinterpret_cast<const std::byte*>(baseName.data()) + baseName.size() * sizeof(wchar_t)));
+        StoreBytes(memory, 0x3100, std::vector<std::byte>(reinterpret_cast<const std::byte*>(fullPath.data()), reinterpret_cast<const std::byte*>(fullPath.data()) + fullPath.size() * sizeof(wchar_t)));
         std::uint16_t baseNameLength = static_cast<std::uint16_t>(baseName.size() * sizeof(wchar_t));
         std::uint16_t fullPathLength = static_cast<std::uint16_t>(fullPath.size() * sizeof(wchar_t));
         std::memcpy(memory.data() + 0x2000 + 0x48, &fullPathLength, sizeof(fullPathLength));
@@ -395,7 +395,7 @@ namespace
         std::memcpy(memory.data() + 0x2000 + 0x5a, &baseNameLength, sizeof(baseNameLength));
 
         const std::shared_ptr<BufferMemoryProvider> provider = std::make_shared<BufferMemoryProvider>();
-        provider->AddRegion(wireBaseAddress, std::move(memory), Emul8::Api::MemoryPermission::Read | Emul8::Api::MemoryPermission::Write);
+        provider->AddRegion(wireBaseAddress, std::move(memory), Emul8::Api::EMemoryPermission::READ | Emul8::Api::EMemoryPermission::WRITE);
         const Emul8::Adapters::Windows::WindowsModuleCatalog catalog(*provider, wireBaseAddress);
         const Emul8::Api::Result<std::optional<Emul8::Adapters::Windows::ModuleInfo>> moduleResult = catalog.FindByName(L"FIXTURE.DLL");
         Require(moduleResult.IsSuccess() && moduleResult.Value().has_value(), "module catalog did not find the explicit fixture module");
@@ -410,16 +410,16 @@ namespace
         Require(builder.AddCopyOnWrite(7, Emul8::Api::AddressRange(0x500010, 0x20)).IsSuccess(), "second overlap binding creation failed");
         const Emul8::Api::Result<Emul8::Api::MemoryProfile> profileResult = builder.Build();
         Require(!profileResult.IsSuccess(), "equal-priority overlap was accepted");
-        Require(profileResult.Failure().code == Emul8::Api::ErrorCode::InvalidArgument, "overlap returned the wrong error");
+        Require(profileResult.Failure().code == Emul8::Api::EErrorCode::INVALID_ARGUMENT, "overlap returned the wrong error");
 
         Emul8::Api::MemoryProfileBuilder invalidAliasBuilder;
         Require(!invalidAliasBuilder.AddAlias(1, Emul8::Api::AddressRange(0x600000, 0x10), nullptr, 0).IsSuccess(), "null alias provider was accepted");
 
         const Emul8::Adapters::Windows::RemoteProcessMemoryProvider invalidRemoteProvider(nullptr);
-        std::array<Emul8::Api::Byte, 1> byte = { };
+        std::array<std::byte, 1> byte = { };
         const Emul8::Api::Result<void> invalidRemoteReadResult = invalidRemoteProvider.ReadMemory(0x1000, byte);
         Require(!invalidRemoteReadResult.IsSuccess(), "invalid remote process handle was accepted");
-        Require(invalidRemoteReadResult.Failure().code == Emul8::Api::ErrorCode::MissingComponent, "invalid remote handle returned the wrong error");
+        Require(invalidRemoteReadResult.Failure().code == Emul8::Api::EErrorCode::MISSING_COMPONENT, "invalid remote handle returned the wrong error");
     }
 
     void TestRemoteProcessExecution()
@@ -432,7 +432,7 @@ namespace
         LPVOID remoteBuffer = VirtualAllocEx(fixture.GetProcessHandle(), nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
         Require(remoteBuffer != nullptr, "remote fixture buffer allocation failed");
 
-        std::array<Emul8::Api::Byte, sizeof(std::uint64_t)> markerAddressBytes = { };
+        std::array<std::byte, sizeof(std::uint64_t)> markerAddressBytes = { };
         const std::uint64_t remoteBufferAddress = reinterpret_cast<std::uint64_t>(remoteBuffer);
         std::memcpy(markerAddressBytes.data(), &remoteBufferAddress, sizeof(remoteBufferAddress));
         Require(provider->WriteMemory(fixture.GetMarkerAddress(), markerAddressBytes).IsSuccess(), "remote control address write failed");
@@ -449,7 +449,7 @@ namespace
         Require(result.IsSuccess(), "remote process invocation failed");
         Require(result.Value() == markerValue, "remote process invocation returned the wrong marker");
 
-        std::array<Emul8::Api::Byte, sizeof(std::uint64_t)> remoteBytes = { };
+        std::array<std::byte, sizeof(std::uint64_t)> remoteBytes = { };
         Require(provider->ReadMemory(remoteBufferAddress, remoteBytes).IsSuccess(), "remote marker read failed");
         std::uint64_t observedValue = 0;
         std::memcpy(&observedValue, remoteBytes.data(), sizeof(observedValue));
@@ -460,15 +460,15 @@ namespace
 
     void TestPausedContextEdit()
     {
-        constexpr Emul8::Api::GuestAddress functionDAddress = 0x0000000000103000;
-        constexpr Emul8::Api::GuestAddress returnSentinelAddress = 0x0000000071000000;
+        constexpr std::uint64_t functionDAddress = 0x0000000000103000;
+        constexpr std::uint64_t returnSentinelAddress = 0x0000000071000000;
         const std::shared_ptr<BufferMemoryProvider> provider = MakeProvider();
         const std::shared_ptr<const Emul8::Api::IExecutionCondition> condition =
             std::make_shared<Emul8::Api::InstructionAddressCondition>(functionDAddress);
         const std::shared_ptr<const Emul8::Api::IExecutionAction> pauseAction =
             std::make_shared<Emul8::Api::PauseExecutionAction>();
         Emul8::Api::Result<Emul8::Api::ExecutionRule> ruleResult = Emul8::Api::ExecutionRule::Create(
-            Emul8::Api::ExecutionEvent::BeforeInstruction,
+            Emul8::Api::EExecutionEvent::BEFORE_INSTRUCTION,
             {condition},
             {pauseAction});
         Require(ruleResult.IsSuccess(), "context edit rule creation failed");
@@ -483,17 +483,17 @@ namespace
         Require(invocationResult.IsSuccess(), "context edit invocation creation failed");
         std::unique_ptr<Emul8::Api::IInvocation> invocation = std::move(invocationResult).TakeValue();
         const Emul8::Api::InvocationResult pauseResult = invocation->Run();
-        Require(pauseResult.state == Emul8::Api::InvocationState::Paused, "context edit invocation did not pause");
-        Require(invocation->SetRegister(Emul8::Api::X64Register::Rax, 123).IsSuccess(), "paused RAX edit failed");
-        Require(invocation->SetRegister(Emul8::Api::X64Register::Rip, returnSentinelAddress).IsSuccess(), "paused RIP edit failed");
+        Require(pauseResult.state == Emul8::Api::EInvocationState::PAUSED, "context edit invocation did not pause");
+        Require(invocation->SetRegister(Emul8::Api::EX64Register::RAX, 123).IsSuccess(), "paused RAX edit failed");
+        Require(invocation->SetRegister(Emul8::Api::EX64Register::RIP, returnSentinelAddress).IsSuccess(), "paused RIP edit failed");
         const Emul8::Api::InvocationResult result = invocation->Resume();
-        Require(result.stopReason == Emul8::Api::InvocationStopReason::Returned, "edited paused context did not return");
+        Require(result.stopReason == Emul8::Api::EInvocationStopReason::RETURNED, "edited paused context did not return");
         Require(result.cpuState.rax == 123, "edited paused register was not preserved");
     }
 
     void TestSyscallContext()
     {
-        constexpr Emul8::Api::GuestAddress syscallFunctionAddress = 0x0000000000103400;
+        constexpr std::uint64_t syscallFunctionAddress = 0x0000000000103400;
         const std::shared_ptr<BufferMemoryProvider> provider = MakeProvider();
         const std::shared_ptr<HandledSystemCallProvider> systemCallProvider = std::make_shared<HandledSystemCallProvider>();
         const Emul8::Api::ComponentProfile profile = MakeProfile(provider).WithSystemCallProvider(systemCallProvider);
@@ -509,7 +509,7 @@ namespace
         Require(invocationResult.IsSuccess(), "syscall invocation creation failed");
         std::unique_ptr<Emul8::Api::IInvocation> invocation = std::move(invocationResult).TakeValue();
         const Emul8::Api::InvocationResult result = invocation->Run();
-        Require(result.stopReason == Emul8::Api::InvocationStopReason::Returned, "handled syscall did not return");
+        Require(result.stopReason == Emul8::Api::EInvocationStopReason::RETURNED, "handled syscall did not return");
         Require(result.cpuState.rax == syscallFunctionAddress + 2, "syscall return RIP was not placed in RCX");
         Require(result.cpuState.r11 == initialCpuState.rflags, "syscall did not preserve pre-syscall flags in R11");
         Require(systemCallProvider->GetServiceNumber() == 7, "syscall provider received the wrong service number");
@@ -517,17 +517,17 @@ namespace
 
     void TestWideStore()
     {
-        constexpr Emul8::Api::GuestAddress wideStoreFunctionAddress = 0x0000000000103500;
-        constexpr Emul8::Api::GuestAddress wideDataAddress = 0x0000000000210000;
+        constexpr std::uint64_t wideStoreFunctionAddress = 0x0000000000103500;
+        constexpr std::uint64_t wideDataAddress = 0x0000000000210000;
         const std::shared_ptr<BufferMemoryProvider> provider = MakeProvider();
 
         auto request = Emul8::Api::InvocationRequest();
         request.targetAddress = wideStoreFunctionAddress;
-        request.callFrame.registerAssignments.push_back({Emul8::Api::X64Register::Rcx, wideDataAddress});
+        request.callFrame.registerAssignments.push_back({Emul8::Api::EX64Register::RCX, wideDataAddress});
         auto vectorAssignment = Emul8::Api::VectorRegisterAssignment();
-        vectorAssignment.registerId = Emul8::Api::X64VectorRegister::Xmm0;
+        vectorAssignment.registerId = Emul8::Api::EX64VectorRegister::XMM0;
         for (std::size_t byteIndex = 0; byteIndex < vectorAssignment.value.bytes.size(); ++byteIndex)
-            vectorAssignment.value.bytes[byteIndex] = static_cast<Emul8::Api::Byte>(byteIndex + 1);
+            vectorAssignment.value.bytes[byteIndex] = static_cast<std::byte>(byteIndex + 1);
         request.callFrame.vectorRegisterAssignments.push_back(vectorAssignment);
 
         const Emul8::Api::ComponentProfile profile = MakeProfile(provider);
@@ -536,19 +536,19 @@ namespace
         Require(invocationResult.IsSuccess(), "wide store invocation creation failed");
         std::unique_ptr<Emul8::Api::IInvocation> invocation = std::move(invocationResult).TakeValue();
         const Emul8::Api::InvocationResult result = invocation->Run();
-        Require(result.stopReason == Emul8::Api::InvocationStopReason::Returned, "wide store did not return");
+        Require(result.stopReason == Emul8::Api::EInvocationStopReason::RETURNED, "wide store did not return");
 
-        std::array<Emul8::Api::Byte, 16> actualBytes = { };
+        std::array<std::byte, 16> actualBytes = { };
         Require(provider->ReadMemory(wideDataAddress, actualBytes).IsSuccess(), "wide store result could not be read");
         for (std::size_t byteIndex = 0; byteIndex < actualBytes.size(); ++byteIndex)
-            Require(actualBytes[byteIndex] == static_cast<Emul8::Api::Byte>(byteIndex + 1), "wide store lost bytes");
+            Require(actualBytes[byteIndex] == static_cast<std::byte>(byteIndex + 1), "wide store lost bytes");
     }
 
     void TestCopyOnWriteIsolation()
     {
-        constexpr Emul8::Api::GuestAddress copyOnWriteFunctionAddress = 0x0000000000103600;
-        constexpr Emul8::Api::GuestAddress functionCAddress = 0x0000000000102000;
-        constexpr Emul8::Api::GuestAddress dataAddress = 0x0000000000200000;
+        constexpr std::uint64_t copyOnWriteFunctionAddress = 0x0000000000103600;
+        constexpr std::uint64_t functionCAddress = 0x0000000000102000;
+        constexpr std::uint64_t dataAddress = 0x0000000000200000;
         const std::shared_ptr<BufferMemoryProvider> provider = MakeProvider();
 
         Emul8::Api::MemoryProfileBuilder builder;
@@ -562,16 +562,16 @@ namespace
 
         auto writeRequest = Emul8::Api::InvocationRequest();
         writeRequest.targetAddress = copyOnWriteFunctionAddress;
-        writeRequest.callFrame.registerAssignments.push_back({Emul8::Api::X64Register::Rcx, dataAddress});
-        writeRequest.callFrame.registerAssignments.push_back({Emul8::Api::X64Register::Rdx, 123});
+        writeRequest.callFrame.registerAssignments.push_back({Emul8::Api::EX64Register::RCX, dataAddress});
+        writeRequest.callFrame.registerAssignments.push_back({Emul8::Api::EX64Register::RDX, 123});
         Emul8::Api::Result<std::unique_ptr<Emul8::Api::IInvocation>> writeInvocationResult = cpu->BeginInvocation(writeRequest);
         Require(writeInvocationResult.IsSuccess(), "copy-on-write write invocation creation failed");
         std::unique_ptr<Emul8::Api::IInvocation> writeInvocation = std::move(writeInvocationResult).TakeValue();
         const Emul8::Api::InvocationResult writeResult = writeInvocation->Run();
-        Require(writeResult.stopReason == Emul8::Api::InvocationStopReason::Returned, "copy-on-write write did not return");
+        Require(writeResult.stopReason == Emul8::Api::EInvocationStopReason::RETURNED, "copy-on-write write did not return");
         Require(writeResult.cpuState.rax == 123, "copy-on-write write did not affect the current invocation");
 
-        std::array<Emul8::Api::Byte, sizeof(std::uint64_t)> providerBytes = { };
+        std::array<std::byte, sizeof(std::uint64_t)> providerBytes = { };
         Require(provider->ReadMemory(dataAddress, providerBytes).IsSuccess(), "copy-on-write provider read failed");
         std::uint64_t providerValue = 0;
         std::memcpy(&providerValue, providerBytes.data(), sizeof(providerValue));
@@ -584,7 +584,7 @@ namespace
 
     void TestForwardWriteFreshnessAndFailure()
     {
-        constexpr Emul8::Api::GuestAddress dataAddress = 0x0000000000200000;
+        constexpr std::uint64_t dataAddress = 0x0000000000200000;
         const std::shared_ptr<BufferMemoryProvider> provider = MakeProvider();
         const Emul8::Api::ComponentProfile profile = MakeProfile(provider);
         std::unique_ptr<Emul8::Api::ICpu> cpu = MakeCpu(profile);
@@ -594,15 +594,15 @@ namespace
         Require(invocationResult.IsSuccess(), "forward write invocation creation failed");
         std::unique_ptr<Emul8::Api::IInvocation> invocation = std::move(invocationResult).TakeValue();
 
-        std::array<Emul8::Api::Byte, sizeof(std::uint64_t)> firstBytes = { };
+        std::array<std::byte, sizeof(std::uint64_t)> firstBytes = { };
         const std::uint64_t firstValue = 11;
         std::memcpy(firstBytes.data(), &firstValue, sizeof(firstValue));
-        Require(invocation->WriteMemory(dataAddress, firstBytes, Emul8::Api::MirrorWriteMode::Forward).IsSuccess(), "forward write failed");
+        Require(invocation->WriteMemory(dataAddress, firstBytes, Emul8::Api::EMirrorWriteMode::FORWARD).IsSuccess(), "forward write failed");
 
         const std::uint64_t secondValue = 13;
         std::memcpy(firstBytes.data(), &secondValue, sizeof(secondValue));
         Require(provider->WriteMemory(dataAddress, firstBytes).IsSuccess(), "external refresh write failed");
-        std::array<Emul8::Api::Byte, sizeof(std::uint64_t)> actualBytes = { };
+        std::array<std::byte, sizeof(std::uint64_t)> actualBytes = { };
         Require(invocation->ReadMemory(dataAddress, actualBytes).IsSuccess(), "fresh forward read failed");
         std::uint64_t actualValue = 0;
         std::memcpy(&actualValue, actualBytes.data(), sizeof(actualValue));
@@ -611,7 +611,7 @@ namespace
         provider->FailNextWrite();
         const std::uint64_t failedValue = 17;
         std::memcpy(firstBytes.data(), &failedValue, sizeof(failedValue));
-        Require(!invocation->WriteMemory(dataAddress, firstBytes, Emul8::Api::MirrorWriteMode::Forward).IsSuccess(), "failed forward write was accepted");
+        Require(!invocation->WriteMemory(dataAddress, firstBytes, Emul8::Api::EMirrorWriteMode::FORWARD).IsSuccess(), "failed forward write was accepted");
         Require(invocation->ReadMemory(dataAddress, actualBytes).IsSuccess(), "post-failure read failed");
         std::memcpy(&actualValue, actualBytes.data(), sizeof(actualValue));
         Require(actualValue == 13, "failed forward write changed the effective memory");
@@ -619,8 +619,8 @@ namespace
 
     void TestGuestReadRefreshesProvider()
     {
-        constexpr Emul8::Api::GuestAddress dynamicReadFunctionAddress = 0x0000000000103700;
-        constexpr Emul8::Api::GuestAddress dataAddress = 0x0000000000200000;
+        constexpr std::uint64_t dynamicReadFunctionAddress = 0x0000000000103700;
+        constexpr std::uint64_t dataAddress = 0x0000000000200000;
         const std::shared_ptr<BufferMemoryProvider> provider = MakeProvider();
         const std::shared_ptr<bool> changed = std::make_shared<bool>(false);
         const std::shared_ptr<const Emul8::Api::IExecutionCondition> condition =
@@ -629,14 +629,14 @@ namespace
             std::make_shared<Emul8::Api::CallbackExecutionAction>(
                 [provider, changed](Emul8::Api::IExecutionControl&, const Emul8::Api::ExecutionSnapshot&)
                 {
-                    std::array<Emul8::Api::Byte, sizeof(std::uint64_t)> bytes = { };
+                    std::array<std::byte, sizeof(std::uint64_t)> bytes = { };
                     const std::uint64_t value = 23;
                     std::memcpy(bytes.data(), &value, sizeof(value));
                     *changed = true;
                     return provider->WriteMemory(dataAddress, bytes);
                 });
         Emul8::Api::Result<Emul8::Api::ExecutionRule> ruleResult = Emul8::Api::ExecutionRule::Create(
-            Emul8::Api::ExecutionEvent::BeforeMemoryRead,
+            Emul8::Api::EExecutionEvent::BEFORE_MEMORY_READ,
             {condition},
             {updateAction});
         Require(ruleResult.IsSuccess(), "guest refresh rule creation failed");
@@ -652,13 +652,13 @@ namespace
 
     void TestDeniedAccessAndNonExecutableFetch()
     {
-        constexpr Emul8::Api::GuestAddress dataAddress = 0x0000000000200000;
-        constexpr Emul8::Api::GuestAddress nonExecutableAddress = 0x0000000000400000;
+        constexpr std::uint64_t dataAddress = 0x0000000000200000;
+        constexpr std::uint64_t nonExecutableAddress = 0x0000000000400000;
         const std::shared_ptr<BufferMemoryProvider> provider = MakeProvider();
-        provider->AddRegion(nonExecutableAddress, MakeBytes({0x48, 0xc7, 0xc0, 0x01, 0x00, 0x00, 0x00, 0xc3}), Emul8::Api::MemoryPermission::Read);
+        provider->AddRegion(nonExecutableAddress, MakeBytes({0x48, 0xc7, 0xc0, 0x01, 0x00, 0x00, 0x00, 0xc3}), Emul8::Api::EMemoryPermission::READ);
 
         Emul8::Api::MemoryProfileBuilder builder;
-        Require(builder.AddSparseOverlay(10, Emul8::Api::AddressRange(dataAddress, sizeof(std::uint64_t)), { }, Emul8::Api::MirrorWriteMode::Deny).IsSuccess(), "denied binding creation failed");
+        Require(builder.AddSparseOverlay(10, Emul8::Api::AddressRange(dataAddress, sizeof(std::uint64_t)), { }, Emul8::Api::EMirrorWriteMode::DENY).IsSuccess(), "denied binding creation failed");
         Emul8::Api::Result<Emul8::Api::MemoryProfile> memoryProfileResult = builder.Build();
         Require(memoryProfileResult.IsSuccess(), "denied profile build failed");
         const std::shared_ptr<const Emul8::Api::MemoryProfile> memoryProfile =
@@ -671,10 +671,10 @@ namespace
         Emul8::Api::Result<std::unique_ptr<Emul8::Api::IInvocation>> writeInvocationResult = cpu->BeginInvocation(writeRequest);
         Require(writeInvocationResult.IsSuccess(), "denied write invocation creation failed");
         std::unique_ptr<Emul8::Api::IInvocation> writeInvocation = std::move(writeInvocationResult).TakeValue();
-        std::array<Emul8::Api::Byte, sizeof(std::uint64_t)> bytes = { };
+        std::array<std::byte, sizeof(std::uint64_t)> bytes = { };
         const std::uint64_t value = 19;
         std::memcpy(bytes.data(), &value, sizeof(value));
-        Require(!writeInvocation->WriteMemory(dataAddress, bytes, Emul8::Api::MirrorWriteMode::Forward).IsSuccess(), "denied memory write was accepted");
+        Require(!writeInvocation->WriteMemory(dataAddress, bytes, Emul8::Api::EMirrorWriteMode::FORWARD).IsSuccess(), "denied memory write was accepted");
 
         auto fetchRequest = Emul8::Api::InvocationRequest();
         fetchRequest.targetAddress = nonExecutableAddress;
@@ -682,9 +682,9 @@ namespace
         Require(fetchInvocationResult.IsSuccess(), "non-executable invocation creation failed");
         std::unique_ptr<Emul8::Api::IInvocation> fetchInvocation = std::move(fetchInvocationResult).TakeValue();
         const Emul8::Api::InvocationResult fetchResult = fetchInvocation->Run();
-        Require(fetchResult.state == Emul8::Api::InvocationState::Faulted, "non-executable fetch was accepted");
+        Require(fetchResult.state == Emul8::Api::EInvocationState::FAULTED, "non-executable fetch was accepted");
         Require(fetchResult.error.has_value(), "non-executable fetch did not report an error");
-        Require(fetchResult.error->code == Emul8::Api::ErrorCode::MemoryDenied, "non-executable fetch reported the wrong error");
+        Require(fetchResult.error->code == Emul8::Api::EErrorCode::MEMORY_DENIED, "non-executable fetch reported the wrong error");
     }
 }
 

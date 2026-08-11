@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <ranges>
 #include <vector>
@@ -14,15 +16,15 @@ namespace Emul8Tests
         struct Region final
         {
             Emul8::Api::AddressRange range = { };
-            Emul8::Api::MemoryPermission permissions = { Emul8::Api::MemoryPermission::None };
-            std::vector<Emul8::Api::Byte> bytes = { };
+            Emul8::Api::EMemoryPermission permissions = { Emul8::Api::EMemoryPermission::NONE };
+            std::vector<std::byte> bytes = { };
         };
 
     public:
         void AddRegion(
-            Emul8::Api::GuestAddress address,
-            std::vector<Emul8::Api::Byte> bytes,
-            Emul8::Api::MemoryPermission permissions)
+            std::uint64_t address,
+            std::vector<std::byte> bytes,
+            Emul8::Api::EMemoryPermission permissions)
         {
             m_regions.push_back(Region(
                 Emul8::Api::AddressRange(address, static_cast<std::uint64_t>(bytes.size())),
@@ -30,13 +32,13 @@ namespace Emul8Tests
                 std::move(bytes)));
         }
 
-        Emul8::Api::Result<Emul8::Api::MemoryRegion> QueryRegion(Emul8::Api::GuestAddress address) const override
+        Emul8::Api::Result<Emul8::Api::MemoryRegion> QueryRegion(std::uint64_t address) const override
         {
             const Region* region = FindRegion(address);
             if (!region)
             {
                 return Emul8::Api::Result<Emul8::Api::MemoryRegion>::Failure(
-                    Emul8::Api::MakeError(Emul8::Api::ErrorCode::MemoryUnavailable, "The test provider has no region", address));
+                    Emul8::Api::MakeError(Emul8::Api::EErrorCode::MEMORY_UNAVAILABLE, "The test provider has no region", address));
             }
 
             return Emul8::Api::Result<Emul8::Api::MemoryRegion>::Success(
@@ -44,16 +46,16 @@ namespace Emul8Tests
         }
 
         Emul8::Api::Result<void> ReadMemory(
-            Emul8::Api::GuestAddress address,
-            std::span<Emul8::Api::Byte> destination) const override
+            std::uint64_t address,
+            std::span<std::byte> destination) const override
         {
             for (std::size_t byteIndex = 0; byteIndex < destination.size(); ++byteIndex)
             {
                 const Region* region = FindRegion(address + byteIndex);
-                if (!region || !Emul8::Api::HasPermission(region->permissions, Emul8::Api::MemoryPermission::Read))
+                if (!region || !Emul8::Api::HasPermission(region->permissions, Emul8::Api::EMemoryPermission::READ))
                 {
                     return Emul8::Api::Result<void>::Failure(
-                        Emul8::Api::MakeError(Emul8::Api::ErrorCode::MemoryReadFailed, "The test provider cannot read this byte", address + byteIndex));
+                        Emul8::Api::MakeError(Emul8::Api::EErrorCode::MEMORY_READ_FAILED, "The test provider cannot read this byte", address + byteIndex));
                 }
 
                 destination[byteIndex] = region->bytes[static_cast<std::size_t>(address + byteIndex - region->range.address)];
@@ -64,23 +66,23 @@ namespace Emul8Tests
         }
 
         Emul8::Api::Result<void> WriteMemory(
-            Emul8::Api::GuestAddress address,
-            std::span<const Emul8::Api::Byte> source) override
+            std::uint64_t address,
+            std::span<const std::byte> source) override
         {
             if (m_failNextWrite)
             {
                 m_failNextWrite = false;
                 return Emul8::Api::Result<void>::Failure(
-                    Emul8::Api::MakeError(Emul8::Api::ErrorCode::MemoryWriteFailed, "The test provider rejected the write", address));
+                    Emul8::Api::MakeError(Emul8::Api::EErrorCode::MEMORY_WRITE_FAILED, "The test provider rejected the write", address));
             }
 
             for (std::size_t byteIndex = 0; byteIndex < source.size(); ++byteIndex)
             {
                 Region* region = FindMutableRegion(address + byteIndex);
-                if (!region || !Emul8::Api::HasPermission(region->permissions, Emul8::Api::MemoryPermission::Write))
+                if (!region || !Emul8::Api::HasPermission(region->permissions, Emul8::Api::EMemoryPermission::WRITE))
                 {
                     return Emul8::Api::Result<void>::Failure(
-                        Emul8::Api::MakeError(Emul8::Api::ErrorCode::MemoryWriteFailed, "The test provider cannot write this byte", address + byteIndex));
+                        Emul8::Api::MakeError(Emul8::Api::EErrorCode::MEMORY_WRITE_FAILED, "The test provider cannot write this byte", address + byteIndex));
                 }
 
                 region->bytes[static_cast<std::size_t>(address + byteIndex - region->range.address)] = source[byteIndex];
@@ -94,13 +96,13 @@ namespace Emul8Tests
             m_failNextWrite = true;
         }
 
-        [[nodiscard]] bool WasRead(Emul8::Api::GuestAddress address) const
+        [[nodiscard]] bool WasRead(std::uint64_t address) const
         {
             return std::ranges::find(m_readAddresses, address) != m_readAddresses.end();
         }
 
     private:
-        [[nodiscard]] const Region* FindRegion(Emul8::Api::GuestAddress address) const
+        [[nodiscard]] const Region* FindRegion(std::uint64_t address) const
         {
             const auto region = std::ranges::find_if(m_regions, [address](const Region& candidate)
             {
@@ -109,7 +111,7 @@ namespace Emul8Tests
             return region == m_regions.end() ? nullptr : &*region;
         }
 
-        [[nodiscard]] Region* FindMutableRegion(Emul8::Api::GuestAddress address)
+        [[nodiscard]] Region* FindMutableRegion(std::uint64_t address)
         {
             const auto region = std::ranges::find_if(m_regions, [address](const Region& candidate)
             {
@@ -119,7 +121,7 @@ namespace Emul8Tests
         }
 
         std::vector<Region> m_regions = { };
-        mutable std::vector<Emul8::Api::GuestAddress> m_readAddresses = { };
+        mutable std::vector<std::uint64_t> m_readAddresses = { };
         bool m_failNextWrite = false;
     };
 }

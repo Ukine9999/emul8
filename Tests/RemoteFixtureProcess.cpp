@@ -166,12 +166,12 @@ namespace Emul8Tests
         return m_processHandle;
     }
 
-    Emul8::Api::GuestAddress RemoteFixtureProcess::GetFunctionAddress() const
+    std::uint64_t RemoteFixtureProcess::GetFunctionAddress() const
     {
         return m_functionAddress;
     }
 
-    Emul8::Api::GuestAddress RemoteFixtureProcess::GetMarkerAddress() const
+    std::uint64_t RemoteFixtureProcess::GetMarkerAddress() const
     {
         return m_markerAddress;
     }
