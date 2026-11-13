@@ -106,7 +106,7 @@ namespace Emul8::Api
         if (!provider)
             return Result<void>::Failure(MakeError(EErrorCode::MISSING_COMPONENT, "An alias range requires a memory provider", targetRange.address));
 
-        if (sourceAddress > std::numeric_limits<std::uint64_t>::max() - (targetRange.size - 1))
+        if (sourceAddress > (std::numeric_limits<std::uint64_t>::max)() - (targetRange.size - 1))
             return Result<void>::Failure(MakeError(EErrorCode::INVALID_ARGUMENT, "Alias source range overflows guest address space", sourceAddress));
 
         auto binding = MemoryProfileBinding();

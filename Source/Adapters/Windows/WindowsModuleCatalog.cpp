@@ -42,7 +42,7 @@ namespace Emul8::Adapters::Windows
 
         [[nodiscard]] Api::Result<std::vector<ModuleInfo>> EnumerateOnce(const Spi::IMemoryProvider& memoryProvider, std::uint64_t processEnvironmentBlockAddress, std::uint32_t maximumModules)
         {
-            if (processEnvironmentBlockAddress > std::numeric_limits<std::uint64_t>::max() - 0x18)
+            if (processEnvironmentBlockAddress > (std::numeric_limits<std::uint64_t>::max)() - 0x18)
             {
                 return Api::Result<std::vector<ModuleInfo>>::Failure(
                     Api::MakeError(Api::EErrorCode::MODULE_CATALOG_FAILED, "The process environment block address is invalid", processEnvironmentBlockAddress));
@@ -52,7 +52,7 @@ namespace Emul8::Adapters::Windows
             if (!ldrResult)
                 return Api::Result<std::vector<ModuleInfo>>::Failure(ldrResult.Failure());
 
-            if (ldrResult.Value() == 0 || ldrResult.Value() > std::numeric_limits<std::uint64_t>::max() - 0x20)
+            if (ldrResult.Value() == 0 || ldrResult.Value() > (std::numeric_limits<std::uint64_t>::max)() - 0x20)
             {
                 return Api::Result<std::vector<ModuleInfo>>::Failure(
                     Api::MakeError(Api::EErrorCode::MODULE_CATALOG_FAILED, "The PEB loader pointer is invalid", processEnvironmentBlockAddress));

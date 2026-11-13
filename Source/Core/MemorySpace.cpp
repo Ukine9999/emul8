@@ -7,8 +7,8 @@
 
 namespace Emul8::Core
 {
-    MemorySpace::MemorySpace(std::shared_ptr<Spi::IMemoryProvider> baseProvider, std::shared_ptr<const Api::MemoryProfile> memoryProfile)
-        : m_baseProvider(std::move(baseProvider))
+    MemorySpace::MemorySpace(std::shared_ptr<Spi::IMemoryProvider> baseProvider, std::shared_ptr<const Api::MemoryProfile> memoryProfile, bool retainProviderData)
+        : m_baseProvider(std::move(baseProvider)), m_retainProviderData(retainProviderData)
     {
         if (!memoryProfile)
             return;
@@ -111,7 +111,7 @@ namespace Emul8::Core
 
             if (source.kind == EReadSourceKind::PROVIDER)
             {
-                const Api::Result<void> readResult = source.provider->ReadMemory(
+                const Api::Result<void> readResult = ReadProviderMemory(*source.provider,
                     source.providerAddress,
                     destination.subspan(byteIndex, byteCount));
                 if (!readResult)
@@ -144,20 +144,53 @@ namespace Emul8::Core
             return rangeResult;
 
         std::fill(destination.begin(), destination.end(), std::byte());
+        const bool baseRead = m_baseProvider && ReadProviderMemory(*m_baseProvider, address, destination);
         for (std::size_t byteIndex = 0; byteIndex < destination.size(); ++byteIndex)
         {
             const std::uint64_t byteAddress = address + byteIndex;
-            const Api::Result<void> accessResult = CheckAccess(byteAddress, 1, Api::EMemoryAccessType::READ);
-            if (!accessResult)
-                continue;
-
             const Api::Result<ReadSource> sourceResult = ResolveReadSource(byteAddress, 0, true);
             if (!sourceResult)
                 continue;
 
-            const Api::Result<std::byte> byteResult = ReadSourceByte(sourceResult.Value());
+            const ReadSource& source = sourceResult.Value();
+            if (baseRead && source.kind == EReadSourceKind::PROVIDER && source.provider == m_baseProvider.get() &&
+                source.providerAddress == byteAddress)
+                continue;
+
+            const Api::Result<std::byte> byteResult = ReadSourceByte(source);
             if (byteResult)
                 destination[byteIndex] = byteResult.Value();
+        }
+
+        return Api::Result<void>::Success();
+    }
+
+    Api::Result<void> MemorySpace::ReadStrictPage(std::uint64_t address, std::span<std::byte> destination) const
+    {
+        const Api::Result<void> rangeResult = ValidateRange(address, destination.size());
+        if (!rangeResult)
+            return rangeResult;
+
+        const Api::Result<void> baseResult = ReadProviderMemory(*m_baseProvider, address, destination);
+        if (!baseResult)
+            return ReadMemory(address, destination);
+
+        for (std::size_t byteIndex = 0; byteIndex < destination.size(); ++byteIndex)
+        {
+            const std::uint64_t byteAddress = address + byteIndex;
+            const Api::Result<ReadSource> sourceResult = ResolveReadSource(byteAddress, 0, true);
+            if (!sourceResult)
+                return Api::Result<void>::Failure(sourceResult.Failure());
+
+            const ReadSource& source = sourceResult.Value();
+            if (source.kind == EReadSourceKind::PROVIDER && source.provider == m_baseProvider.get() &&
+                source.providerAddress == byteAddress)
+                continue;
+
+            const Api::Result<std::byte> byteResult = ReadSourceByte(source);
+            if (!byteResult)
+                return Api::Result<void>::Failure(byteResult.Failure());
+            destination[byteIndex] = byteResult.Value();
         }
 
         return Api::Result<void>::Success();
@@ -228,7 +261,11 @@ namespace Emul8::Core
         return CommitLocalTargets(source, targets);
     }
 
-    Api::Result<void> MemorySpace::PatchMemory(std::uint64_t address, std::span<const std::byte> source, Api::EMirrorWriteMode writeMode)
+    Api::Result<void> MemorySpace::PatchMemory(
+        std::uint64_t address,
+        std::span<const std::byte> source,
+        Api::EMirrorWriteMode writeMode,
+        bool codePublication)
     {
         const Api::Result<void> rangeResult = ValidateRange(address, source.size());
         if (!rangeResult)
@@ -252,7 +289,12 @@ namespace Emul8::Core
         }
 
         for (std::size_t byteIndex = 0; byteIndex < source.size(); ++byteIndex)
-            m_patches[address + byteIndex] = PatchByte(source[byteIndex], writeMode);
+        {
+            auto patch = PatchByte(source[byteIndex], writeMode);
+            patch.m_originalValue = source[byteIndex];
+            patch.m_codePublication = codePublication;
+            m_patches[address + byteIndex] = patch;
+        }
 
         return Api::Result<void>::Success();
     }
@@ -267,12 +309,251 @@ namespace Emul8::Core
             Api::MemoryRegion(Api::AddressRange(address, 1), permissionResult.Value()));
     }
 
+    Api::Result<void> MemorySpace::ReadProviderMemory(const Spi::IMemoryProvider& provider, std::uint64_t address, std::span<std::byte> destination) const
+    {
+        if (!m_retainProviderData)
+            return provider.ReadMemory(address, destination);
+
+        auto& pages = m_providerPages[&provider];
+        auto byteIndex = std::size_t(0);
+        while (byteIndex < destination.size())
+        {
+            const auto currentAddress = address + byteIndex;
+            const auto pageAddress = Api::AlignDown(currentAddress, Api::MemoryPageSize);
+            const auto pageOffset = static_cast<std::size_t>(currentAddress - pageAddress);
+            const auto byteCount = (std::min)(destination.size() - byteIndex, static_cast<std::size_t>(Api::MemoryPageSize) - pageOffset);
+            auto& page = pages.try_emplace(pageAddress).first->second;
+            if (page.m_complete)
+                std::copy_n(page.m_bytes.data() + pageOffset, byteCount, destination.data() + byteIndex);
+            else
+            {
+                auto sourceIndex = std::size_t(0);
+                while (sourceIndex < byteCount)
+                {
+                    if (page.m_validBytes[pageOffset + sourceIndex])
+                    {
+                        destination[byteIndex + sourceIndex] = page.m_bytes[pageOffset + sourceIndex];
+                        ++sourceIndex;
+                        continue;
+                    }
+
+                    const auto missingStart = sourceIndex;
+                    while (sourceIndex < byteCount && !page.m_validBytes[pageOffset + sourceIndex])
+                        ++sourceIndex;
+
+                    const auto missingCount = sourceIndex - missingStart;
+                    const auto readResult = provider.ReadMemory(
+                        currentAddress + missingStart,
+                        std::span<std::byte>(page.m_bytes).subspan(pageOffset + missingStart, missingCount));
+                    if (!readResult)
+                    {
+                        if (page.m_validBytes.none())
+                            pages.erase(pageAddress);
+
+                        return readResult;
+                    }
+
+                    if (pageOffset + missingStart == 0 && missingCount == Api::MemoryPageSize)
+                        page.m_validBytes.set();
+                    else
+                    {
+                        for (auto validIndex = std::size_t(0); validIndex < missingCount; ++validIndex)
+                            page.m_validBytes.set(pageOffset + missingStart + validIndex);
+                    }
+                    std::copy_n(page.m_bytes.data() + pageOffset + missingStart, missingCount, destination.data() + byteIndex + missingStart);
+                }
+                page.m_complete = page.m_validBytes.all();
+            }
+            byteIndex += byteCount;
+        }
+        return Api::Result<void>::Success();
+    }
+
+    void MemorySpace::UpdateCachedProviderMemory(const Spi::IMemoryProvider& provider, std::uint64_t address, std::span<const std::byte> source)
+    {
+        const auto providerPages = m_providerPages.find(&provider);
+        if (providerPages == m_providerPages.end())
+            return;
+
+        auto byteIndex = std::size_t(0);
+        while (byteIndex < source.size())
+        {
+            const auto currentAddress = address + byteIndex;
+            const auto pageAddress = Api::AlignDown(currentAddress, Api::MemoryPageSize);
+            const auto pageOffset = static_cast<std::size_t>(currentAddress - pageAddress);
+            const auto byteCount = (std::min)(source.size() - byteIndex, static_cast<std::size_t>(Api::MemoryPageSize) - pageOffset);
+            const auto cached = providerPages->second.find(pageAddress);
+            if (cached != providerPages->second.end())
+            {
+                auto& page = cached->second;
+                std::copy_n(source.data() + byteIndex, byteCount, page.m_bytes.data() + pageOffset);
+                if (!page.m_complete)
+                {
+                    for (auto validIndex = std::size_t(0); validIndex < byteCount; ++validIndex)
+                        page.m_validBytes.set(pageOffset + validIndex);
+
+                    page.m_complete = page.m_validBytes.all();
+                }
+            }
+            byteIndex += byteCount;
+        }
+    }
+
+    void MemorySpace::InvalidateCachedProviderMemory(const Spi::IMemoryProvider& provider, std::uint64_t address, std::uint64_t size)
+    {
+        const auto providerPages = m_providerPages.find(&provider);
+        if (providerPages == m_providerPages.end())
+            return;
+
+        auto remaining = size;
+        auto cursor = address;
+        while (remaining != 0)
+        {
+            const auto pageAddress = Api::AlignDown(cursor, Api::MemoryPageSize);
+            const auto pageOffset = static_cast<std::size_t>(cursor - pageAddress);
+            const auto byteCount = (std::min)(remaining, Api::MemoryPageSize - pageOffset);
+            const auto cached = providerPages->second.find(pageAddress);
+            if (cached != providerPages->second.end())
+            {
+                if (pageOffset == 0 && byteCount == Api::MemoryPageSize)
+                    providerPages->second.erase(cached);
+                else
+                {
+                    auto& page = cached->second;
+                    for (auto validIndex = std::size_t(0); validIndex < byteCount; ++validIndex)
+                        page.m_validBytes.reset(pageOffset + validIndex);
+
+                    page.m_complete = false;
+                    if (page.m_validBytes.none())
+                        providerPages->second.erase(cached);
+                }
+            }
+            cursor += byteCount;
+            remaining -= byteCount;
+        }
+    }
+
+    void MemorySpace::InvalidateCode(std::uint64_t address, std::uint64_t size)
+    {
+        for (auto patch = m_patches.begin(); patch != m_patches.end();)
+        {
+            if (patch->first >= address && patch->first - address < size && patch->second.m_fromPreviousInvocation)
+            {
+                if (patch->second.m_changedAfterRestart)
+                {
+                    patch->second.m_persistent = false;
+                    patch->second.m_codePublication = false;
+                    patch->second.m_fromPreviousInvocation = false;
+                    ++patch;
+                }
+                else
+                    patch = m_patches.erase(patch);
+            }
+            else
+                ++patch;
+        }
+        if (!m_retainProviderData)
+            return;
+
+        auto remaining = size;
+        auto cursor = address;
+        while (remaining != 0)
+        {
+            auto byteCount = remaining;
+            for (const auto& binding : m_bindings)
+            {
+                const auto& range = binding.definition.targetRange;
+                if (range.Contains(cursor))
+                    byteCount = (std::min)(byteCount, range.size - (cursor - range.address));
+                else if (range.address > cursor)
+                    byteCount = (std::min)(byteCount, range.address - cursor);
+            }
+
+            const auto source = ResolveReadSource(cursor, 0, false, false);
+            if (source && source.Value().kind == EReadSourceKind::PROVIDER)
+                InvalidateCachedProviderMemory(*source.Value().provider, source.Value().providerAddress, byteCount);
+
+            cursor += byteCount;
+            remaining -= byteCount;
+        }
+    }
+
+    void MemorySpace::FlushProviderData()
+    {
+        m_providerPages.clear();
+    }
+
+    bool MemorySpace::RetainExecutablePatches(std::uint64_t address, std::uint64_t size)
+    {
+        auto transientData = false;
+        for (auto& [patchAddress, patch] : m_patches)
+        {
+            if (patchAddress < address || patchAddress - address >= size || IsInvocationLocalData(patchAddress, 1))
+                continue;
+
+            if (patch.m_codePublication)
+                patch.m_persistent = true;
+            else if (!patch.m_persistent)
+                transientData = true;
+        }
+        return transientData;
+    }
+
+    bool MemorySpace::IsInvocationLocalData(std::uint64_t address, std::uint64_t size) const
+    {
+        for (const auto& range : m_localRanges)
+        {
+            if (!Api::HasPermission(range.permissions, Api::EMemoryPermission::EXECUTE) && range.range.Contains(address, size))
+                return true;
+        }
+        return false;
+    }
+
+    bool MemorySpace::IsInvocationLocalPage(std::uint64_t address, bool includeExecutableRanges) const
+    {
+        const auto page = Api::AddressRange(address, Api::MemoryPageSize);
+        for (const auto& range : m_localRanges)
+        {
+            if (!includeExecutableRanges && Api::HasPermission(range.permissions, Api::EMemoryPermission::EXECUTE))
+                continue;
+
+            if (range.range.Overlaps(page))
+                return true;
+        }
+        return false;
+    }
+
+    void MemorySpace::Reset()
+    {
+        for (auto patch = m_patches.begin(); patch != m_patches.end();)
+        {
+            if (patch->second.m_persistent)
+            {
+                patch->second.value = patch->second.m_originalValue;
+                patch->second.m_fromPreviousInvocation = true;
+                patch->second.m_changedAfterRestart = false;
+                ++patch;
+            }
+            else
+                patch = m_patches.erase(patch);
+        }
+        for (RuntimeBinding& binding : m_bindings)
+        {
+            binding.replacementBytes = binding.definition.replacementBytes;
+            binding.localBytes.clear();
+            for (const Api::SparseMemoryByte& byte : binding.definition.sparseBytes)
+                binding.localBytes.emplace(byte.offset, byte.value);
+        }
+        for (LocalRange& localRange : m_localRanges)
+            std::fill(localRange.bytes.begin(), localRange.bytes.end(), std::byte());
+    }
+
     Api::Result<void> MemorySpace::ValidateRange(std::uint64_t address, std::uint64_t size) const
     {
         if (size == 0)
             return Api::Result<void>::Success();
 
-        if (address > std::numeric_limits<std::uint64_t>::max() - (size - 1))
+        if (address > (std::numeric_limits<std::uint64_t>::max)() - (size - 1))
         {
             return Api::Result<void>::Failure(
                 Api::MakeError(Api::EErrorCode::INVALID_ARGUMENT, "Memory range overflows guest address space", address));
@@ -349,7 +630,11 @@ namespace Emul8::Core
         return Api::Result<Api::EMemoryPermission>::Success(region.permissions);
     }
 
-    Api::Result<MemorySpace::ReadSource> MemorySpace::ResolveReadSource(std::uint64_t address, std::size_t bindingIndex, bool includeHigherLayers) const
+    Api::Result<MemorySpace::ReadSource> MemorySpace::ResolveReadSource(
+        std::uint64_t address,
+        std::size_t bindingIndex,
+        bool includeHigherLayers,
+        bool includeBindingWrites) const
     {
         if (includeHigherLayers)
         {
@@ -388,13 +673,16 @@ namespace Emul8::Core
                 return Api::Result<ReadSource>::Success(source);
             }
 
-            if (const auto localByte = binding.localBytes.find(offset); localByte != binding.localBytes.end())
+            if (includeBindingWrites)
             {
-                auto source = ReadSource();
-                source.kind = EReadSourceKind::BINDING_LOCAL;
-                source.binding = &binding;
-                source.sourceOffset = offset;
-                return Api::Result<ReadSource>::Success(source);
+                if (const auto localByte = binding.localBytes.find(offset); localByte != binding.localBytes.end())
+                {
+                    auto source = ReadSource();
+                    source.kind = EReadSourceKind::BINDING_LOCAL;
+                    source.binding = &binding;
+                    source.sourceOffset = offset;
+                    return Api::Result<ReadSource>::Success(source);
+                }
             }
 
             if (binding.definition.kind == Api::EMemoryBindingKind::ALIAS)
@@ -406,7 +694,7 @@ namespace Emul8::Core
                 return Api::Result<ReadSource>::Success(source);
             }
 
-            return ResolveReadSource(address, currentBindingIndex + 1, false);
+            return ResolveReadSource(address, currentBindingIndex + 1, false, includeBindingWrites);
         }
 
         auto source = ReadSource();
@@ -600,6 +888,7 @@ namespace Emul8::Core
             if (!writeResult)
                 return writeResult;
 
+            UpdateCachedProviderMemory(*target.provider, target.providerAddress, source.subspan(byteIndex, byteCount));
             byteIndex += byteCount;
         }
 
@@ -639,7 +928,10 @@ namespace Emul8::Core
     Api::Result<void> MemorySpace::StoreWriteTarget(const WriteTarget& target, std::byte value)
     {
         if (target.kind == EWriteTargetKind::PATCH)
+        {
             target.patch->value = value;
+            target.patch->m_changedAfterRestart = true;
+        }
         else if (target.kind == EWriteTargetKind::LOCAL_RANGE)
             target.localRange->bytes[static_cast<std::size_t>(target.sourceOffset)] = value;
         else if (target.kind == EWriteTargetKind::BINDING_LOCAL)
@@ -650,7 +942,12 @@ namespace Emul8::Core
         }
 
         if (target.patchAfterForward)
+        {
             target.patchAfterForward->value = value;
+            target.patchAfterForward->m_changedAfterRestart = true;
+            if (target.kind == EWriteTargetKind::PROVIDER)
+                target.patchAfterForward->m_originalValue = value;
+        }
 
         return Api::Result<void>::Success();
     }
@@ -685,7 +982,7 @@ namespace Emul8::Core
         }
 
         std::array<std::byte, 1> value = { };
-        const Api::Result<void> readResult = source.provider->ReadMemory(source.providerAddress, value);
+        const Api::Result<void> readResult = ReadProviderMemory(*source.provider, source.providerAddress, value);
         if (!readResult)
             return Api::Result<std::byte>::Failure(readResult.Failure());
 
@@ -703,19 +1000,19 @@ namespace Emul8::Core
         if (left.kind == EReadSourceKind::LOCAL_RANGE)
         {
             return left.localRange == right.localRange &&
-                left.sourceOffset != std::numeric_limits<std::uint64_t>::max() &&
+                left.sourceOffset != (std::numeric_limits<std::uint64_t>::max)() &&
                 right.sourceOffset == left.sourceOffset + 1;
         }
 
         if (left.kind == EReadSourceKind::REPLACEMENT || left.kind == EReadSourceKind::BINDING_LOCAL)
         {
             return left.binding == right.binding &&
-                left.sourceOffset != std::numeric_limits<std::uint64_t>::max() &&
+                left.sourceOffset != (std::numeric_limits<std::uint64_t>::max)() &&
                 right.sourceOffset == left.sourceOffset + 1;
         }
 
         return left.provider == right.provider &&
-            left.providerAddress != std::numeric_limits<std::uint64_t>::max() &&
+            left.providerAddress != (std::numeric_limits<std::uint64_t>::max)() &&
             right.providerAddress == left.providerAddress + 1;
     }
 
@@ -724,7 +1021,7 @@ namespace Emul8::Core
         return left.kind == EWriteTargetKind::PROVIDER &&
             right.kind == EWriteTargetKind::PROVIDER &&
             left.provider == right.provider &&
-            left.providerAddress != std::numeric_limits<std::uint64_t>::max() &&
+            left.providerAddress != (std::numeric_limits<std::uint64_t>::max)() &&
             right.providerAddress == left.providerAddress + 1;
     }
 

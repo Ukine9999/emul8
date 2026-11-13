@@ -650,6 +650,61 @@ namespace
         Require(*changed, "guest refresh action did not run");
     }
 
+    void TestRestartProviderData()
+    {
+        constexpr std::uint64_t functionAddress = 0x0000000000102000;
+        constexpr std::uint64_t dataAddress = 0x0000000000200000;
+        const auto provider = MakeProvider();
+        const auto cpu = MakeCpu(MakeProfile(provider));
+        auto request = Emul8::Api::InvocationRequest();
+        request.targetAddress = functionAddress;
+        auto freshResult = cpu->BeginInvocation(request);
+        Require(freshResult.IsSuccess(), "fresh invocation creation failed");
+        auto fresh = std::move(freshResult).TakeValue();
+        request.retainProviderData = true;
+        auto retainedResult = cpu->BeginInvocation(request);
+        Require(retainedResult.IsSuccess(), "retained invocation creation failed");
+        auto retained = std::move(retainedResult).TakeValue();
+
+        Require(!retained->Restart().IsSuccess(), "restart accepted an invocation that had never run");
+        for (auto* invocation : {fresh.get(), retained.get()})
+        {
+            const auto result = invocation->Run();
+            Require(result.stopReason == Emul8::Api::EInvocationStopReason::RETURNED && result.cpuState.rax == 7,
+                "first execution did not return the original provider value");
+        }
+
+        const auto updatedBytes = MakeBytes({23, 0, 0, 0, 0, 0, 0, 0});
+        Require(provider->WriteMemory(dataAddress, updatedBytes).IsSuccess(), "provider update failed");
+        Require(fresh->Restart().IsSuccess(), "fresh restart failed");
+        Require(retained->Restart().IsSuccess(), "retained restart failed");
+        const auto freshRun = fresh->Run();
+        const auto retainedRun = retained->Run();
+        Require(freshRun.stopReason == Emul8::Api::EInvocationStopReason::RETURNED && freshRun.cpuState.rax == 23,
+            "default restart reused stale data");
+        Require(retainedRun.stopReason == Emul8::Api::EInvocationStopReason::RETURNED && retainedRun.cpuState.rax == 7,
+            "retained restart lost original provider data");
+
+        Require(retained->FlushData().IsSuccess(), "provider data flush failed");
+        Require(retained->Restart().IsSuccess(), "restart after flush failed");
+        const auto flushedRun = retained->Run();
+        Require(flushedRun.stopReason == Emul8::Api::EInvocationStopReason::RETURNED && flushedRun.cpuState.rax == 23,
+            "flush did not refresh provider data");
+    }
+
+    void TestWin64BooleanReturn()
+    {
+        constexpr std::uint64_t functionAddress = 0x0000000000400000;
+        const auto provider = MakeProvider();
+        provider->AddRegion(functionAddress, MakeBytes({0xb8, 0x00, 0x01, 0x00, 0x00, 0xc3, 0xb8, 0x01, 0x01, 0x00, 0x00, 0xc3}),
+            Emul8::Api::EMemoryPermission::READ | Emul8::Api::EMemoryPermission::EXECUTE);
+        const auto cpu = MakeCpu(MakeProfile(provider));
+        const auto falseResult = Emul8::Api::InvokeWin64<bool>(*cpu, functionAddress);
+        const auto trueResult = Emul8::Api::InvokeWin64<bool>(*cpu, functionAddress + 6);
+        Require(falseResult.IsSuccess() && !falseResult.Value(), "upper RAX bits turned a false AL into true");
+        Require(trueResult.IsSuccess() && trueResult.Value(), "nonzero AL did not return true");
+    }
+
     void TestDeniedAccessAndNonExecutableFetch()
     {
         constexpr std::uint64_t dataAddress = 0x0000000000200000;
@@ -690,7 +745,7 @@ namespace
 
 int main()
 {
-    const auto tests = std::array<std::pair<const char*, std::function<void()>>, 18>{
+    const auto tests = std::array<std::pair<const char*, std::function<void()>>, 20>{
         std::pair{"nested concrete call", TestNestedConcreteCall},
         std::pair{"memory replacement", TestMemoryReplacement},
         std::pair{"patch pause resume", TestPatchPauseAndResume},
@@ -708,6 +763,8 @@ int main()
         std::pair{"forward write freshness", TestForwardWriteFreshnessAndFailure},
         std::pair{"guest provider refresh", TestGuestReadRefreshesProvider},
         std::pair{"denied access and non executable fetch", TestDeniedAccessAndNonExecutableFetch},
+        std::pair{"restart provider data", TestRestartProviderData},
+        std::pair{"Win64 boolean return", TestWin64BooleanReturn},
         std::pair{"remote process execution", TestRemoteProcessExecution} };
 
     for (const auto& [name, test] : tests)

@@ -2,6 +2,7 @@
 
 #include "../../Core/MemorySpace.h"
 
+#include <Emul8/Spi/IExecutionObserver.h>
 #include <Zydis/Zydis.h>
 #include <unicorn/unicorn.h>
 #include <unicorn/x86.h>
@@ -13,6 +14,7 @@
 #include <exception>
 #include <limits>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 namespace Emul8::Adapters::Unicorn
@@ -163,6 +165,91 @@ namespace Emul8::Adapters::Unicorn
                 return Execute();
             }
 
+            Api::Result<void> Restart() override
+            {
+                if (m_state != Api::EInvocationState::RETURNED &&
+                    m_state != Api::EInvocationState::STOPPED &&
+                    m_state != Api::EInvocationState::FAULTED)
+                {
+                    return Api::Result<void>::Failure(
+                        Api::MakeError(Api::EErrorCode::INVALID_STATE, "Only a completed invocation can restart"));
+                }
+
+                const auto completed = m_state == Api::EInvocationState::RETURNED;
+                m_state = Api::EInvocationState::FAULTED;
+                m_stopReason = Api::EInvocationStopReason::FAULTED;
+                m_error.reset();
+                const auto failure = [this](const Api::Error& error)
+                {
+                    SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, error);
+                    return Api::Result<void>::Failure(error);
+                };
+                for (auto page = m_pages.begin(); page != m_pages.end();)
+                {
+                    if (page->second.executable ||
+                        (completed && m_request.retainProviderData && !page->second.m_transientWrites &&
+                        !m_dirtyDataPages.contains(page->first) && !m_memorySpace.IsInvocationLocalPage(page->first)))
+                    {
+                        ++page;
+                        continue;
+                    }
+
+                    const auto pageAddress = page->first;
+                    const auto unmapResult = uc_mem_unmap(m_engine, pageAddress, Api::MemoryPageSize);
+                    if (unmapResult != UC_ERR_OK)
+                        return failure(MakeUnicornError(unmapResult, pageAddress));
+
+                    page = m_pages.erase(page);
+                }
+                m_memorySpace.Reset();
+                if (m_request.executionObserver)
+                    m_request.executionObserver->ExternalStateChange();
+
+                m_observedBlockSize = 0;
+                m_observedInstruction = false;
+                m_pendingMemoryWrites.clear();
+                m_currentCpuState = { };
+                m_activeEvent.reset();
+                m_controlRequest = Api::EInvocationControlRequest::NONE;
+                m_redirectAddress.reset();
+                m_currentInstructionPointer = 0;
+                m_currentInstructionSize = 0;
+                m_executedInstructions = 0;
+                m_restartRequested = false;
+                m_hasRunningSince = false;
+                m_runningSince = { };
+                m_accumulatedRunningTime = { };
+
+                const auto haltInstruction = std::array<std::byte, 1>{static_cast<std::byte>(0xf4)};
+                const auto sentinelWriteResult = m_memorySpace.WriteGuestMemory(m_memoryLayout.returnSentinelAddress, haltInstruction);
+                if (!sentinelWriteResult)
+                    return failure(sentinelWriteResult.Failure());
+
+                const auto frameResult = BuildCallFrame();
+                if (!frameResult)
+                    return failure(frameResult.Failure());
+
+                for (auto& [pageAddress, page] : m_pages)
+                {
+                    if (page.executable && (page.m_transientWrites || m_memorySpace.IsInvocationLocalPage(pageAddress, false)))
+                    {
+                        const auto refreshResult = RefreshPage(pageAddress);
+                        if (!refreshResult)
+                            return failure(refreshResult.Failure());
+
+                        page.m_transientWrites = false;
+                    }
+                }
+                m_dirtyDataPages.clear();
+                const auto sentinelResult = EnsureExecutablePage(m_memoryLayout.returnSentinelAddress, 1);
+                if (!sentinelResult)
+                    return failure(sentinelResult.Failure());
+
+                m_state = Api::EInvocationState::READY;
+                m_stopReason = Api::EInvocationStopReason::NONE;
+                return Api::Result<void>::Success();
+            }
+
             Api::InvocationResult GetResult() const override
             {
                 return BuildResult();
@@ -179,15 +266,23 @@ namespace Emul8::Adapters::Unicorn
                 if (!writeResult)
                     return writeResult;
 
+                if (m_request.executionObserver && !source.empty())
+                    m_request.executionObserver->ExternalStateChange();
+
+                MarkRetainedDataDirty(address, source.size());
                 return RefreshDataAfterMemoryChange(address, source.size());
             }
 
             Api::Result<void> PatchMemory(std::uint64_t address, std::span<const std::byte> source, Api::EMirrorWriteMode writeMode) override
             {
-                const Api::Result<void> patchResult = m_memorySpace.PatchMemory(address, source, writeMode);
+                const Api::Result<void> patchResult = m_memorySpace.PatchMemory(address, source, writeMode, true);
                 if (!patchResult)
                     return patchResult;
 
+                if (m_request.executionObserver && !source.empty())
+                    m_request.executionObserver->ExternalStateChange();
+
+                MarkRetainedDataDirty(address, source.size(), true);
                 const Api::Result<void> refreshResult = RefreshAfterMemoryChange(address, source.size());
                 if (!refreshResult)
                     return refreshResult;
@@ -210,6 +305,10 @@ namespace Emul8::Adapters::Unicorn
                 if (size == 0)
                     return Api::Result<void>::Success();
 
+                m_memorySpace.InvalidateCode(address, size);
+                if (m_request.executionObserver)
+                    m_request.executionObserver->ExternalStateChange();
+
                 const std::uint64_t firstPage = Api::AlignDown(address, Api::MemoryPageSize);
                 const std::uint64_t lastPage = Api::AlignDown(address + size - 1, Api::MemoryPageSize);
                 for (std::uint64_t pageAddress = firstPage;; pageAddress += Api::MemoryPageSize)
@@ -217,15 +316,52 @@ namespace Emul8::Adapters::Unicorn
                     const auto page = m_pages.find(pageAddress);
                     if (page != m_pages.end())
                     {
-                        page->second.executable = false;
                         const Api::Result<void> cacheResult = InvalidateTranslationPage(pageAddress);
                         if (!cacheResult)
                             return cacheResult;
+
+                        const auto unmapResult = uc_mem_unmap(m_engine, pageAddress, Api::MemoryPageSize);
+                        if (unmapResult != UC_ERR_OK)
+                            return Api::Result<void>::Failure(MakeUnicornError(unmapResult, pageAddress));
+
+                        m_pages.erase(page);
+                        if (m_state == Api::EInvocationState::RUNNING && m_currentInstructionPointer >= pageAddress &&
+                            m_currentInstructionPointer - pageAddress < Api::MemoryPageSize)
+                        {
+                            m_restartRequested = true;
+                            uc_emu_stop(m_engine);
+                        }
                     }
 
                     if (pageAddress == lastPage)
                         break;
                 }
+
+                return Api::Result<void>::Success();
+            }
+
+            Api::Result<void> FlushData() override
+            {
+                if (m_state == Api::EInvocationState::RUNNING)
+                    return Api::Result<void>::Failure(Api::MakeError(Api::EErrorCode::INVALID_STATE, "Cannot flush data during execution"));
+
+                for (auto page = m_pages.begin(); page != m_pages.end();)
+                {
+                    if (page->second.executable || m_memorySpace.IsInvocationLocalPage(page->first))
+                    {
+                        ++page;
+                        continue;
+                    }
+
+                    const auto unmapResult = uc_mem_unmap(m_engine, page->first, Api::MemoryPageSize);
+                    if (unmapResult != UC_ERR_OK)
+                        return Api::Result<void>::Failure(MakeUnicornError(unmapResult, page->first));
+
+                    page = m_pages.erase(page);
+                }
+                m_memorySpace.FlushProviderData();
+                if (m_request.executionObserver)
+                    m_request.executionObserver->ExternalStateChange();
 
                 return Api::Result<void>::Success();
             }
@@ -250,6 +386,9 @@ namespace Emul8::Adapters::Unicorn
                     return writeResult;
 
                 m_currentCpuState = cpuState;
+                if (m_request.executionObserver)
+                    m_request.executionObserver->ExternalStateChange();
+
                 return Api::Result<void>::Success();
             }
 
@@ -268,6 +407,9 @@ namespace Emul8::Adapters::Unicorn
                     return Api::Result<void>::Failure(MakeUnicornError(writeResult, m_currentInstructionPointer));
 
                 m_currentCpuState.SetRegister(registerId, value);
+                if (m_request.executionObserver && registerId != Api::EX64Register::RIP)
+                    m_request.executionObserver->ExternalStateChange();
+
                 return Api::Result<void>::Success();
             }
 
@@ -343,6 +485,7 @@ namespace Emul8::Adapters::Unicorn
         private:
             struct DecodedInstruction final
             {
+                std::array<std::byte, 15> bytes = { };
                 ZydisDecodedInstruction instruction = { };
                 std::array<ZydisDecodedOperand, ZYDIS_MAX_OPERAND_COUNT> operands = { };
             };
@@ -350,6 +493,7 @@ namespace Emul8::Adapters::Unicorn
             struct PageState final
             {
                 bool executable = false;
+                bool m_transientWrites = false;
             };
 
             struct PendingMemoryWrite final
@@ -367,8 +511,24 @@ namespace Emul8::Adapters::Unicorn
                   m_memoryLayout(std::move(memoryLayout)),
                   m_executionLimits(executionLimits),
                   m_request(std::move(request)),
-                  m_memorySpace(m_componentProfile.GetMemoryProvider(), m_componentProfile.GetMemoryProfile())
+                  m_memorySpace(m_componentProfile.GetMemoryProvider(), m_componentProfile.GetMemoryProfile(), m_request.retainProviderData)
             {
+                const auto& memoryProfile = m_componentProfile.GetMemoryProfile();
+                if (!memoryProfile || !m_componentProfile.GetExecutionRuleSet()->GetRules().empty() ||
+                    m_componentProfile.GetExternalCallProvider() || m_componentProfile.GetSystemCallProvider() || m_request.executionObserver)
+                    return;
+
+                const auto& bindings = memoryProfile->GetBindings();
+                const auto completePermissions = Api::EMemoryPermission::READ | Api::EMemoryPermission::WRITE | Api::EMemoryPermission::EXECUTE;
+                const auto flatMemory = std::find_if(bindings.begin(), bindings.end(), [completePermissions](const auto& binding)
+                {
+                    return binding.kind == Api::EMemoryBindingKind::COPY_ON_WRITE && binding.permissionOverride == completePermissions &&
+                        binding.targetRange.address == 0 && binding.targetRange.size == (std::numeric_limits<std::uint64_t>::max)();
+                });
+                m_fastExecution = flatMemory != bindings.end() && std::all_of(bindings.begin(), bindings.end(), [completePermissions](const auto& binding)
+                {
+                    return binding.kind != Api::EMemoryBindingKind::ALIAS && binding.permissionOverride == completePermissions;
+                });
             }
 
             Api::Result<void> Initialize()
@@ -444,21 +604,25 @@ namespace Emul8::Adapters::Unicorn
             Api::Result<void> InstallHooks()
             {
                 auto hook = uc_hook();
-                uc_err hookResult = uc_hook_add(
-                    m_engine,
-                    &hook,
-                    UC_HOOK_CODE,
-                    reinterpret_cast<void*>(CodeHook),
-                    this,
-                    1,
-                    0);
-                if (hookResult != UC_ERR_OK)
-                    return Api::Result<void>::Failure(MakeUnicornError(hookResult));
+                auto hookResult = UC_ERR_OK;
+                if (!m_fastExecution)
+                {
+                    hookResult = uc_hook_add(
+                        m_engine,
+                        &hook,
+                        UC_HOOK_CODE,
+                        reinterpret_cast<void*>(CodeHook),
+                        this,
+                        1,
+                        0);
+                    if (hookResult != UC_ERR_OK)
+                        return Api::Result<void>::Failure(MakeUnicornError(hookResult));
+                }
 
                 hookResult = uc_hook_add(
                     m_engine,
                     &hook,
-                    UC_HOOK_MEM_FETCH | UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE,
+                    m_fastExecution ? UC_HOOK_MEM_WRITE : UC_HOOK_MEM_FETCH | UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE,
                     reinterpret_cast<void*>(MemoryHook),
                     this,
                     1,
@@ -477,6 +641,17 @@ namespace Emul8::Adapters::Unicorn
                     0);
                 if (hookResult != UC_ERR_OK)
                     return Api::Result<void>::Failure(MakeUnicornError(hookResult));
+
+                if (m_request.executionObserver)
+                {
+                    hookResult = uc_hook_add(m_engine, &hook, UC_HOOK_BLOCK, reinterpret_cast<void*>(BlockHook), this, 1, 0);
+                    if (hookResult != UC_ERR_OK)
+                        return Api::Result<void>::Failure(MakeUnicornError(hookResult));
+
+                    hookResult = uc_hook_add(m_engine, &hook, UC_HOOK_MEM_READ_AFTER, reinterpret_cast<void*>(MemoryHook), this, 1, 0);
+                    if (hookResult != UC_ERR_OK)
+                        return Api::Result<void>::Failure(MakeUnicornError(hookResult));
+                }
 
                 return Api::Result<void>::Success();
             }
@@ -538,7 +713,27 @@ namespace Emul8::Adapters::Unicorn
                         Api::MakeError(Api::EErrorCode::INVALID_ARGUMENT, "The stack range cannot hold a return address", m_memoryLayout.stackRange.address));
                 }
 
-                const std::uint64_t stackPointer = alignedStackTop - sizeof(std::uint64_t);
+                std::uint64_t requiredFrameSize = 0x28;
+                for (const Api::StackWrite& stackWrite : m_request.callFrame.stackWrites)
+                {
+                    if (stackWrite.bytes.empty())
+                        continue;
+
+                    if (stackWrite.offset > (std::numeric_limits<std::uint64_t>::max)() - stackWrite.bytes.size())
+                        return Api::Result<void>::Failure(Api::MakeError(Api::EErrorCode::INVALID_ARGUMENT, "A stack argument extent overflows"));
+
+                    requiredFrameSize = (std::max)(requiredFrameSize, stackWrite.offset + stackWrite.bytes.size());
+                }
+
+                const std::uint64_t availableStackSize = alignedStackTop - m_memoryLayout.stackRange.address;
+                if (requiredFrameSize > availableStackSize || requiredFrameSize > (std::numeric_limits<std::uint64_t>::max)() - 7)
+                    return Api::Result<void>::Failure(Api::MakeError(Api::EErrorCode::INVALID_ARGUMENT, "The invocation stack cannot hold the call frame"));
+
+                const std::uint64_t alignedArgumentSize = Api::AlignUp(requiredFrameSize - sizeof(std::uint64_t), 16);
+                if (alignedArgumentSize > availableStackSize - sizeof(std::uint64_t))
+                    return Api::Result<void>::Failure(Api::MakeError(Api::EErrorCode::INVALID_ARGUMENT, "The invocation stack cannot hold the aligned call frame"));
+
+                const std::uint64_t stackPointer = alignedStackTop - alignedArgumentSize - sizeof(std::uint64_t);
                 if (!m_memoryLayout.stackRange.Contains(stackPointer, sizeof(std::uint64_t)))
                 {
                     return Api::Result<void>::Failure(
@@ -556,7 +751,7 @@ namespace Emul8::Adapters::Unicorn
                     if (stackWrite.bytes.empty())
                         continue;
 
-                    if (stackWrite.offset > std::numeric_limits<std::uint64_t>::max() - stackPointer)
+                    if (stackWrite.offset > (std::numeric_limits<std::uint64_t>::max)() - stackPointer)
                     {
                         return Api::Result<void>::Failure(
                             Api::MakeError(Api::EErrorCode::INVALID_ARGUMENT, "A stack argument address overflows", stackPointer));
@@ -596,6 +791,9 @@ namespace Emul8::Adapters::Unicorn
 
             Api::InvocationResult Execute()
             {
+                if (m_fastExecution)
+                    return ExecuteFast();
+
                 while (m_state == Api::EInvocationState::RUNNING)
                 {
                     if (HasTimedOut())
@@ -612,6 +810,22 @@ namespace Emul8::Adapters::Unicorn
                     const std::uint64_t timeout = RemainingTimeoutMicroseconds();
                     m_restartRequested = false;
                     const uc_err executionResult = uc_emu_start(m_engine, m_currentCpuState.rip, 0, timeout, instructionCount);
+                    if (m_request.executionObserver && m_observedInstruction)
+                    {
+                        std::uint64_t nextAddress = 0;
+                        const bool instructionLimitReached = executionResult == UC_ERR_OK &&
+                            m_state == Api::EInvocationState::RUNNING && !m_restartRequested && instructionCount != 0 &&
+                            m_executionLimits.maximumInstructions != 0 && m_executedInstructions >= m_executionLimits.maximumInstructions &&
+                            uc_reg_read(m_engine, UC_X86_REG_RIP, &nextAddress) == UC_ERR_OK &&
+                            nextAddress != m_currentInstructionPointer;
+                        if (instructionLimitReached)
+                            m_request.executionObserver->ConfirmMemoryWrite();
+
+                        m_request.executionObserver->EndInstruction(nextAddress, instructionLimitReached);
+                        m_observedInstruction = false;
+                    }
+
+                    m_observedBlockSize = 0;
 
                     const Api::Result<void> pendingWriteResult = FlushPendingMemoryWrites();
                     if (!pendingWriteResult)
@@ -668,6 +882,58 @@ namespace Emul8::Adapters::Unicorn
                 return BuildResult();
             }
 
+            Api::InvocationResult ExecuteFast()
+            {
+                const std::size_t instructionCount = RemainingInstructionCount();
+                const std::uint64_t timeout = RemainingTimeoutMicroseconds();
+                const uc_err executionResult = uc_emu_start(
+                    m_engine, m_currentCpuState.rip, m_memoryLayout.returnSentinelAddress, timeout, instructionCount);
+
+                const Api::Result<void> pendingWriteResult = FlushPendingMemoryWrites();
+                if (!pendingWriteResult)
+                    return BuildResult();
+
+                const Api::Result<void> synchronizeResult = SynchronizeCpuState();
+                if (!synchronizeResult)
+                    return BuildResult();
+
+                if (executionResult != UC_ERR_OK)
+                {
+                    if (m_state != Api::EInvocationState::RUNNING)
+                        return BuildResult();
+
+                    SetTerminalState(
+                        Api::EInvocationState::FAULTED,
+                        Api::EInvocationStopReason::FAULTED,
+                        MakeUnicornError(executionResult, m_currentCpuState.rip));
+                    return BuildResult();
+                }
+
+                std::size_t unicornTimedOut = 0;
+                const uc_err timeoutQueryResult = uc_query(m_engine, UC_QUERY_TIMEOUT, &unicornTimedOut);
+                if (timeoutQueryResult != UC_ERR_OK)
+                {
+                    SetTerminalState(
+                        Api::EInvocationState::FAULTED,
+                        Api::EInvocationStopReason::FAULTED,
+                        MakeUnicornError(timeoutQueryResult, m_currentCpuState.rip));
+                    return BuildResult();
+                }
+
+                if (unicornTimedOut != 0 || HasTimedOut())
+                {
+                    SetTerminalState(Api::EInvocationState::STOPPED, Api::EInvocationStopReason::TIME_BUDGET_EXCEEDED, std::nullopt);
+                    return BuildResult();
+                }
+
+                if (m_currentCpuState.rip == m_memoryLayout.returnSentinelAddress)
+                    SetTerminalState(Api::EInvocationState::RETURNED, Api::EInvocationStopReason::RETURNED, std::nullopt);
+                else
+                    SetTerminalState(Api::EInvocationState::STOPPED, Api::EInvocationStopReason::INSTRUCTION_BUDGET_EXCEEDED, std::nullopt);
+
+                return BuildResult();
+            }
+
             [[nodiscard]] Api::InvocationResult BuildResult() const
             {
                 return Api::InvocationResult(m_state, m_stopReason, m_currentCpuState, m_error, m_executedInstructions);
@@ -718,7 +984,7 @@ namespace Emul8::Adapters::Unicorn
                     : 1;
                 return static_cast<std::size_t>(std::min<std::uint64_t>(
                     remainingInstructions,
-                    static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max())));
+                    static_cast<std::uint64_t>((std::numeric_limits<std::size_t>::max)())));
             }
 
             Api::Result<void> SynchronizeCpuState()
@@ -829,12 +1095,18 @@ namespace Emul8::Adapters::Unicorn
                 if (m_pages.contains(pageAddress))
                     return Api::Result<void>::Success();
 
+                m_pages.try_emplace(pageAddress);
                 const uc_err mapResult = uc_mem_map(m_engine, pageAddress, Api::MemoryPageSize, UC_PROT_ALL);
                 if (mapResult != UC_ERR_OK)
+                {
+                    m_pages.erase(pageAddress);
                     return Api::Result<void>::Failure(MakeUnicornError(mapResult, pageAddress));
+                }
 
                 std::array<std::byte, Api::MemoryPageSize> bytes = { };
-                const Api::Result<void> readResult = m_memorySpace.ReadBestEffort(pageAddress, bytes);
+                const Api::Result<void> readResult = m_fastExecution
+                    ? m_memorySpace.ReadStrictPage(pageAddress, bytes)
+                    : m_memorySpace.ReadBestEffort(pageAddress, bytes);
                 if (!readResult)
                     return readResult;
 
@@ -842,7 +1114,6 @@ namespace Emul8::Adapters::Unicorn
                 if (writeResult != UC_ERR_OK)
                     return Api::Result<void>::Failure(MakeUnicornError(writeResult, pageAddress));
 
-                m_pages.emplace(pageAddress, PageState());
                 return Api::Result<void>::Success();
             }
 
@@ -912,6 +1183,7 @@ namespace Emul8::Adapters::Unicorn
                         if (!refreshResult)
                             return refreshResult;
 
+                        page.m_transientWrites = m_memorySpace.RetainExecutablePatches(pageAddress, Api::MemoryPageSize) || page.m_transientWrites;
                         page.executable = true;
                     }
 
@@ -940,6 +1212,9 @@ namespace Emul8::Adapters::Unicorn
                         const Api::Result<void> refreshResult = RefreshPage(pageAddress);
                         if (!refreshResult)
                             return refreshResult;
+
+                        if (m_pages.at(pageAddress).executable)
+                            m_pages.at(pageAddress).m_transientWrites = m_memorySpace.RetainExecutablePatches(pageAddress, Api::MemoryPageSize) || m_pages.at(pageAddress).m_transientWrites;
                     }
 
                     if (pageAddress == lastPage)
@@ -968,6 +1243,19 @@ namespace Emul8::Adapters::Unicorn
                         const Api::Result<void> refreshResult = RefreshPage(pageAddress);
                         if (!refreshResult)
                             return refreshResult;
+                    }
+                    else if (page != m_pages.end())
+                    {
+                        const auto start = (std::max)(address, pageAddress);
+                        const auto count = (std::min)(size - (start - address), Api::MemoryPageSize - (start - pageAddress));
+                        auto bytes = std::array<std::byte, Api::MemoryPageSize>();
+                        const auto readResult = m_memorySpace.ReadMemory(start, std::span<std::byte>(bytes).first(static_cast<std::size_t>(count)));
+                        if (!readResult)
+                            return readResult;
+
+                        const auto writeResult = uc_mem_write(m_engine, start, bytes.data(), static_cast<std::size_t>(count));
+                        if (writeResult != UC_ERR_OK)
+                            return Api::Result<void>::Failure(MakeUnicornError(writeResult, start));
                     }
 
                     if (pageAddress == lastPage)
@@ -1007,7 +1295,9 @@ namespace Emul8::Adapters::Unicorn
             Api::Result<void> RefreshPage(std::uint64_t pageAddress)
             {
                 std::array<std::byte, Api::MemoryPageSize> bytes = { };
-                const Api::Result<void> readResult = m_memorySpace.ReadBestEffort(pageAddress, bytes);
+                const Api::Result<void> readResult = m_fastExecution
+                    ? m_memorySpace.ReadStrictPage(pageAddress, bytes)
+                    : m_memorySpace.ReadBestEffort(pageAddress, bytes);
                 if (!readResult)
                     return readResult;
 
@@ -1024,7 +1314,7 @@ namespace Emul8::Adapters::Unicorn
 
             Api::Result<void> InvalidateTranslationPage(std::uint64_t pageAddress)
             {
-                const std::uint64_t maximumAddress = std::numeric_limits<std::uint64_t>::max();
+                const std::uint64_t maximumAddress = (std::numeric_limits<std::uint64_t>::max)();
                 if (pageAddress > maximumAddress - (Api::MemoryPageSize - 1))
                 {
                     const uc_err cacheResult = uc_ctl_flush_tb(m_engine);
@@ -1046,13 +1336,49 @@ namespace Emul8::Adapters::Unicorn
                 if (size == 0)
                     return Api::Result<void>::Success();
 
-                if (address > std::numeric_limits<std::uint64_t>::max() - (size - 1))
+                if (address > (std::numeric_limits<std::uint64_t>::max)() - (size - 1))
                 {
                     return Api::Result<void>::Failure(
                         Api::MakeError(Api::EErrorCode::INVALID_ARGUMENT, "Guest address range overflows", address));
                 }
 
                 return Api::Result<void>::Success();
+            }
+
+            void MarkMappedTransientWrite(std::uint64_t address, std::uint64_t size)
+            {
+                if (size == 0)
+                    return;
+
+                const auto firstPage = Api::AlignDown(address, Api::MemoryPageSize);
+                const auto lastPage = Api::AlignDown(address + size - 1, Api::MemoryPageSize);
+                for (auto pageAddress = firstPage;; pageAddress += Api::MemoryPageSize)
+                {
+                    const auto page = m_pages.find(pageAddress);
+                    if (page != m_pages.end())
+                        page->second.m_transientWrites = true;
+
+                    if (pageAddress == lastPage)
+                        break;
+                }
+            }
+
+            void MarkRetainedDataDirty(std::uint64_t address, std::uint64_t size, bool codePublication = false)
+            {
+                if (!codePublication)
+                    MarkMappedTransientWrite(address, size);
+
+                if (!m_request.retainProviderData || size == 0 || m_memorySpace.IsInvocationLocalData(address, size))
+                    return;
+
+                const auto firstPage = Api::AlignDown(address, Api::MemoryPageSize);
+                const auto lastPage = Api::AlignDown(address + size - 1, Api::MemoryPageSize);
+                for (auto pageAddress = firstPage;; pageAddress += Api::MemoryPageSize)
+                {
+                    m_dirtyDataPages.insert(pageAddress);
+                    if (pageAddress == lastPage)
+                        break;
+                }
             }
 
             Api::Result<void> FlushPendingMemoryWrites()
@@ -1091,8 +1417,30 @@ namespace Emul8::Adapters::Unicorn
                 return Api::Result<void>::Success();
             }
 
+            void ObserveRedirectedCall(const DecodedInstruction& instruction)
+            {
+                if (!m_request.executionObserver)
+                    return;
+
+                if (m_observedBlockSize != 0 && m_observedBlockAddress == m_currentInstructionPointer)
+                    m_request.executionObserver->EnterBlock(m_observedBlockAddress, m_observedBlockSize);
+
+                m_observedBlockSize = 0;
+                m_request.executionObserver->BeginInstruction(m_currentInstructionPointer,
+                    std::span(instruction.bytes).first(m_currentInstructionSize), Spi::EObservedFlow::REDIRECTED_CALL);
+                m_request.executionObserver->ExternalStateChange();
+                m_request.executionObserver->EndInstruction(*m_redirectAddress, true);
+            }
+
             void HandleCode(std::uint64_t address, std::uint32_t size)
             {
+                if (m_request.executionObserver && m_observedInstruction)
+                {
+                    m_request.executionObserver->ConfirmMemoryWrite();
+                    m_request.executionObserver->EndInstruction(address, true);
+                    m_observedInstruction = false;
+                }
+
                 m_currentInstructionPointer = address;
                 m_currentInstructionSize = size;
                 m_controlRequest = Api::EInvocationControlRequest::NONE;
@@ -1164,8 +1512,17 @@ namespace Emul8::Adapters::Unicorn
                     snapshot.event = Api::EExecutionEvent::BEFORE_CALL;
                     snapshot.callTarget = targetResult.Value();
                     m_activeEvent = Api::EExecutionEvent::BEFORE_CALL;
-                    if (!DispatchRules(snapshot) || ApplyControlRequest())
+                    if (!DispatchRules(snapshot))
                         return;
+
+                    const bool redirected = m_controlRequest == Api::EInvocationControlRequest::REDIRECT_CALL;
+                    if (ApplyControlRequest())
+                    {
+                        if (redirected && m_restartRequested && m_redirectAddress && m_state == Api::EInvocationState::RUNNING)
+                            ObserveRedirectedCall(decodedInstruction);
+
+                        return;
+                    }
 
                     if (snapshot.callTarget.has_value())
                     {
@@ -1188,8 +1545,14 @@ namespace Emul8::Adapters::Unicorn
                                 m_controlRequest = Api::EInvocationControlRequest::REDIRECT_CALL;
                             }
 
+                            const bool providerRedirected = m_controlRequest == Api::EInvocationControlRequest::REDIRECT_CALL;
                             if (ApplyControlRequest())
+                            {
+                                if (providerRedirected && m_restartRequested && m_redirectAddress && m_state == Api::EInvocationState::RUNNING)
+                                    ObserveRedirectedCall(decodedInstruction);
+
                                 return;
+                            }
                         }
                     }
                 }
@@ -1266,10 +1629,33 @@ namespace Emul8::Adapters::Unicorn
                 }
 
                 m_activeEvent.reset();
+                if (m_request.executionObserver && !m_restartRequested)
+                {
+                    if (m_observedBlockSize != 0 && m_observedBlockAddress == address)
+                        m_request.executionObserver->EnterBlock(address, m_observedBlockSize);
+
+                    m_observedBlockSize = 0;
+                    auto flow = Spi::EObservedFlow::LINEAR;
+                    if (decodedInstruction.instruction.mnemonic == ZYDIS_MNEMONIC_CALL)
+                    {
+                        flow = decodedInstruction.operands.front().type == ZYDIS_OPERAND_TYPE_IMMEDIATE
+                            ? Spi::EObservedFlow::DIRECT_CALL : Spi::EObservedFlow::INDIRECT_CALL;
+                    }
+                    else if (decodedInstruction.instruction.meta.category == ZYDIS_CATEGORY_COND_BR)
+                        flow = Spi::EObservedFlow::CONDITIONAL_BRANCH;
+                    else if (decodedInstruction.instruction.meta.category == ZYDIS_CATEGORY_UNCOND_BR)
+                        flow = Spi::EObservedFlow::UNCONDITIONAL_BRANCH;
+
+                    m_request.executionObserver->BeginInstruction(address, std::span(decodedInstruction.bytes).first(size), flow);
+                    m_observedInstruction = true;
+                }
             }
 
             void HandleMemory(uc_mem_type accessType, std::uint64_t address, std::uint32_t size, std::uint64_t value)
             {
+                if (accessType == UC_MEM_WRITE)
+                    MarkMappedTransientWrite(address, size);
+
                 if (size == 0)
                 {
                     SetTerminalState(
@@ -1291,6 +1677,23 @@ namespace Emul8::Adapters::Unicorn
 
                     return;
                 }
+
+                if (accessType == UC_MEM_READ_AFTER)
+                {
+                    if (m_observedInstruction)
+                    {
+                        m_request.executionObserver->ConfirmMemoryWrite();
+                        m_request.executionObserver->ReadMemory(address, size, value);
+                    }
+
+                    return;
+                }
+
+                if (m_request.executionObserver && m_observedInstruction)
+                    m_request.executionObserver->ConfirmMemoryWrite();
+
+                if (m_request.executionObserver && m_observedInstruction && accessType == UC_MEM_WRITE)
+                    m_request.executionObserver->BeginMemoryWrite(address, size, value);
 
                 const Api::EExecutionEvent event = accessType == UC_MEM_READ
                     ? Api::EExecutionEvent::BEFORE_MEMORY_READ
@@ -1383,7 +1786,12 @@ namespace Emul8::Adapters::Unicorn
                     mappingResult = EnsureMappedRange(address, size);
 
                 if (mappingResult)
+                {
+                    if (memoryAccessType == Api::EMemoryAccessType::WRITE)
+                        MarkMappedTransientWrite(address, size);
+
                     return true;
+                }
 
                 SetTerminalState(Api::EInvocationState::FAULTED, Api::EInvocationStopReason::FAULTED, mappingResult.Failure());
                 return false;
@@ -1397,8 +1805,8 @@ namespace Emul8::Adapters::Unicorn
                         Api::MakeError(Api::EErrorCode::DECODE_FAILED, "Unicorn reported an invalid x64 instruction length", address));
                 }
 
-                std::array<std::uint8_t, 15> bytes = { };
-                const uc_err readResult = uc_mem_read(m_engine, address, bytes.data(), size);
+                auto decodedInstruction = DecodedInstruction();
+                const uc_err readResult = uc_mem_read(m_engine, address, decodedInstruction.bytes.data(), size);
                 if (readResult != UC_ERR_OK)
                     return Api::Result<DecodedInstruction>::Failure(MakeUnicornError(readResult, address));
 
@@ -1410,10 +1818,9 @@ namespace Emul8::Adapters::Unicorn
                         Api::MakeError(Api::EErrorCode::DECODE_FAILED, "Zydis decoder initialization failed", address));
                 }
 
-                auto decodedInstruction = DecodedInstruction();
                 const ZyanStatus decodeResult = ZydisDecoderDecodeFull(
                     &decoder,
-                    bytes.data(),
+                    decodedInstruction.bytes.data(),
                     size,
                     &decodedInstruction.instruction,
                     decodedInstruction.operands.data());
@@ -1464,8 +1871,13 @@ namespace Emul8::Adapters::Unicorn
 
                 std::uint64_t effectiveAddress = base.value_or(0);
                 effectiveAddress += index.value_or(0) * operand.mem.scale;
-                if (operand.mem.disp.has_displacement)
-                    effectiveAddress = static_cast<std::uint64_t>(static_cast<std::int64_t>(effectiveAddress) + operand.mem.disp.value);
+                if (decodedInstruction.instruction.raw.disp.size != 0)
+                    effectiveAddress += static_cast<std::uint64_t>(operand.mem.disp.value);
+
+                if (operand.mem.segment == ZYDIS_REGISTER_FS)
+                    effectiveAddress += m_currentCpuState.fsBase;
+                else if (operand.mem.segment == ZYDIS_REGISTER_GS)
+                    effectiveAddress += m_currentCpuState.gsBase;
 
                 std::array<std::byte, sizeof(std::uint64_t)> targetBytes = { };
                 const Api::Result<void> readResult = m_memorySpace.ReadMemory(effectiveAddress, targetBytes);
@@ -1723,6 +2135,13 @@ namespace Emul8::Adapters::Unicorn
                 uc_emu_stop(m_engine);
             }
 
+            static void BlockHook(uc_engine*, std::uint64_t address, std::uint32_t size, void* userData)
+            {
+                auto& invocation = *static_cast<UnicornInvocation*>(userData);
+                invocation.m_observedBlockAddress = address;
+                invocation.m_observedBlockSize = size;
+            }
+
             static void CodeHook(uc_engine*, std::uint64_t address, std::uint32_t size, void* userData)
             {
                 UnicornInvocation* invocation = static_cast<UnicornInvocation*>(userData);
@@ -1796,9 +2215,13 @@ namespace Emul8::Adapters::Unicorn
             Api::InvocationMemoryLayout m_memoryLayout = { };
             Api::ExecutionLimits m_executionLimits = { };
             Api::InvocationRequest m_request = { };
+            std::uint64_t m_observedBlockAddress = 0;
+            std::uint32_t m_observedBlockSize = 0;
+            bool m_observedInstruction = false;
             Core::MemorySpace m_memorySpace;
             uc_engine* m_engine = nullptr;
             std::unordered_map<std::uint64_t, PageState> m_pages = { };
+            std::unordered_set<std::uint64_t> m_dirtyDataPages = { };
             std::vector<PendingMemoryWrite> m_pendingMemoryWrites = { };
             Api::X64CpuState m_currentCpuState = { };
             Api::EInvocationState m_state = { Api::EInvocationState::READY };
@@ -1810,6 +2233,7 @@ namespace Emul8::Adapters::Unicorn
             std::uint64_t m_currentInstructionPointer = 0;
             std::uint32_t m_currentInstructionSize = 0;
             std::uint64_t m_executedInstructions = 0;
+            bool m_fastExecution = false;
             bool m_restartRequested = false;
             bool m_hasRunningSince = false;
             std::chrono::steady_clock::time_point m_runningSince = { };

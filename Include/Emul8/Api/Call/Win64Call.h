@@ -57,6 +57,8 @@ namespace Emul8::Api
 
         if constexpr (std::is_pointer_v<TResult>)
             return Result<TResult>::Success(reinterpret_cast<TResult>(result.cpuState.rax));
+        else if constexpr (std::is_same_v<TResult, bool>)
+            return Result<TResult>::Success((result.cpuState.rax & 0xff) != 0);
         else if constexpr (std::is_integral_v<TResult> || std::is_enum_v<TResult>)
             return Result<TResult>::Success(static_cast<TResult>(result.cpuState.rax));
         else if constexpr (std::is_same_v<TResult, float>)

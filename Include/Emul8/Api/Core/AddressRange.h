@@ -12,7 +12,7 @@ namespace Emul8::Api
 
         [[nodiscard]] constexpr bool IsValid() const
         {
-            return size != 0 && address <= std::numeric_limits<std::uint64_t>::max() - (size - 1);
+            return size != 0 && address <= (std::numeric_limits<std::uint64_t>::max)() - (size - 1);
         }
 
         [[nodiscard]] constexpr bool Contains(std::uint64_t candidateAddress, std::uint64_t candidateSize = 1) const
@@ -20,7 +20,7 @@ namespace Emul8::Api
             if (!IsValid() || candidateSize == 0)
                 return false;
 
-            if (candidateAddress > std::numeric_limits<std::uint64_t>::max() - (candidateSize - 1))
+            if (candidateAddress > (std::numeric_limits<std::uint64_t>::max)() - (candidateSize - 1))
                 return false;
 
             const std::uint64_t endAddress = address + size - 1;

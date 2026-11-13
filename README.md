@@ -12,7 +12,7 @@ It is intentionally small: one CMake target, a public API, provider interfaces, 
 - Explicit PEB and TEB providers with no implicit remote discovery
 - PE module and import catalogues backed by `IMemoryProvider`
 - Recursive direct, indirect, nested, and tail-call execution
-- Reusable component profiles and per-invocation overrides
+- Reusable component profiles, restartable invocations, and optional provider data retention
 - Replacement, sparse overlay, copy-on-write, and alias memory bindings
 - Local-only, forwarded, and denied writes
 - Instruction, call, return, memory, and syscall rules
@@ -42,7 +42,7 @@ cmake --build build\clang-x64-shared --parallel
 ctest --test-dir build\clang-x64-shared --output-on-failure
 ```
 
-The public target is `Emul8::Emul8`. The current build also produces a deterministic remote-process integration fixture used by the tests.
+On Windows, the build applies the completion-signalled watchdog patch to the pinned Unicorn source. If you supply your own Unicorn source through `FETCHCONTENT_SOURCE_DIR_UNICORN`, apply that patch to the supplied source. The public target is `Emul8::Emul8`. The current build also produces a deterministic remote-process integration fixture used by the tests.
 
 ## Minimal invocation
 
@@ -122,6 +122,12 @@ auto profileResult = builder.Build();
 
 Higher priority wins. Equal-priority overlapping ranges are rejected. `EMirrorWriteMode::LOCAL_ONLY` changes only the invocation view, `EMirrorWriteMode::FORWARD` writes through to the selected provider, and `EMirrorWriteMode::DENY` rejects the write.
 
+## Restarting an invocation
+
+Use `ICpu::BeginInvocation` to keep an invocation for repeated execution. `Restart()` rebuilds the call frame and clears invocation-local data and guest copy-on-write changes after return, stop, or fault. Executed code and published host code patches can be reused across restarts. `InvokeWin64<bool>` reads the Win64 boolean result from `AL`.
+
+`InvocationRequest::retainProviderData` defaults to `false`, so a restarted invocation reads current provider data. Set it to `true` to reuse successfully read provider bytes across restarts. `FlushData()` discards retained provider bytes and non-executable data mappings while preserving registers, local ranges, and current copy-on-write changes. It is available while paused and returns `INVALID_STATE` during active execution. Use `InvalidateCode()` to reload executable bytes after a provider code change.
+
 ## Rules and interception
 
 Rules are attached to a component profile and inherited by descendant calls. A rule selects an event, evaluates conditions, and applies ordered actions. Actions can pause or stop execution, edit registers, patch memory, skip an instruction, redirect a call, or replace a call.
@@ -130,7 +136,7 @@ Rules are attached to a component profile and inherited by descendant calls. A r
 
 ## Remote execution semantics
 
-When a remote provider is used, Unicorn receives an internal page backing for translation, but every guest fetch, read, and write is checked against the effective `MemorySpace`. Data reads are refreshed from the provider. Guest writes are forwarded to the provider without creating a hidden local mirror.
+The Unicorn backend maps guest pages from the effective memory profile. Invocations with execution rules, interception, observation, or aliases synchronize memory accesses through that profile. The fast path reuses mapped pages within a run for profiles with an address-space-wide copy-on-write binding and explicit read, write, and execute permissions throughout. It requires the effective memory view to supply complete pages. Writes follow the profile's configured write policy.
 
 Remote processes are not suspended. Reads can be torn if the source process mutates memory concurrently. Code pages freeze on first fetch; call `IInvocation::InvalidateCode` after an intentional remote code change.
 

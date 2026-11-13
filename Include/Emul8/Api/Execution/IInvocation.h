@@ -28,5 +28,7 @@ namespace Emul8::Api
         [[nodiscard]] virtual Result<void> WriteMemory(std::uint64_t address, std::span<const std::byte> source, EMirrorWriteMode writeMode) = 0;
         [[nodiscard]] virtual Result<void> PatchMemory(std::uint64_t address, std::span<const std::byte> source, EMirrorWriteMode writeMode = EMirrorWriteMode::LOCAL_ONLY) = 0;
         [[nodiscard]] virtual Result<void> InvalidateCode(std::uint64_t address, std::uint64_t size) = 0;
+        [[nodiscard]] virtual Result<void> Restart() = 0;
+        [[nodiscard]] virtual Result<void> FlushData() = 0;
     };
 }

@@ -1,0 +1,177 @@
+--- a/uc.c
++++ b/uc.c
+@@ -15,6 +15,10 @@
+ #include <string.h>
+ 
+ #include "uc_priv.h"
++#if defined(_WIN32)
++#include <process.h>
++#include "WindowsTimeout.h"
++#endif
+ 
+ // target specific headers
+ #include "qemu/target/m68k/unicorn.h"
+@@ -1009,6 +1013,75 @@
+     }
+ }
+ 
++#if defined(_WIN32)
++static unsigned __stdcall WindowsTimeoutThread(void *argument)
++{
++    struct WindowsTimeout *timeoutContext = argument;
++    HANDLE handles[2] = {timeoutContext->m_completionEvent, timeoutContext->m_deadlineTimer};
++    DWORD waitResult = WaitForMultipleObjects(2, handles, FALSE, INFINITE);
++    if (waitResult == WAIT_OBJECT_0 + 1)
++    {
++        if (InterlockedCompareExchange(&timeoutContext->m_finished, 1, 0) == 0)
++        {
++            timeoutContext->m_processor->timed_out = true;
++            uc_emu_stop(timeoutContext->m_processor);
++        }
++    }
++    else if (waitResult != WAIT_OBJECT_0)
++    {
++        timeoutContext->m_error = UC_ERR_RESOURCE;
++        uc_emu_stop(timeoutContext->m_processor);
++    }
++    return 0;
++}
++
++static void CloseWindowsTimeout(struct WindowsTimeout *timeoutContext)
++{
++    if (timeoutContext->m_threadHandle)
++        CloseHandle(timeoutContext->m_threadHandle);
++
++    if (timeoutContext->m_deadlineTimer)
++        CloseHandle(timeoutContext->m_deadlineTimer);
++
++    if (timeoutContext->m_completionEvent)
++        CloseHandle(timeoutContext->m_completionEvent);
++}
++
++static uc_err StartWindowsTimeout(uc_engine *processor, uint64_t timeout, struct WindowsTimeout *timeoutContext)
++{
++    LARGE_INTEGER dueTime;
++    timeoutContext->m_processor = processor;
++    timeoutContext->m_completionEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
++    timeoutContext->m_deadlineTimer = CreateWaitableTimerW(NULL, TRUE, NULL);
++    if (!timeoutContext->m_completionEvent || !timeoutContext->m_deadlineTimer)
++    {
++        CloseWindowsTimeout(timeoutContext);
++        return UC_ERR_RESOURCE;
++    }
++    dueTime.QuadPart = -((LONGLONG)(timeout / 100) + (timeout % 100 != 0));
++    if (!SetWaitableTimer(timeoutContext->m_deadlineTimer, &dueTime, 0, NULL, NULL, FALSE))
++    {
++        CloseWindowsTimeout(timeoutContext);
++        return UC_ERR_RESOURCE;
++    }
++    processor->timeout = timeout;
++    timeoutContext->m_threadHandle = (HANDLE)_beginthreadex(NULL, 0, WindowsTimeoutThread, timeoutContext, 0, NULL);
++    if (!timeoutContext->m_threadHandle)
++    {
++        CloseWindowsTimeout(timeoutContext);
++        return UC_ERR_RESOURCE;
++    }
++    return UC_ERR_OK;
++}
++
++static void FinishWindowsTimeout(struct WindowsTimeout *timeoutContext)
++{
++    InterlockedExchange(&timeoutContext->m_finished, 1);
++    SetEvent(timeoutContext->m_completionEvent);
++    WaitForSingleObject(timeoutContext->m_threadHandle, INFINITE);
++    CloseWindowsTimeout(timeoutContext);
++}
++#else
+ #define TIMEOUT_STEP 2 // microseconds
+ static void *_timeout_fn(void *arg)
+ {
+@@ -1039,6 +1112,7 @@
+     qemu_thread_create(uc, &uc->timer, "timeout", _timeout_fn, uc,
+                        QEMU_THREAD_JOINABLE);
+ }
++#endif
+ 
+ static void hook_count_cb(struct uc_struct *uc, uint64_t address, uint32_t size,
+                           void *user_data)
+@@ -1077,6 +1151,9 @@
+                     uint64_t timeout, size_t count)
+ {
+     uc_err err;
++#if defined(_WIN32)
++    struct WindowsTimeout windowsTimeout = {0};
++#endif
+ 
+     // reset the counter
+     uc->emu_counter = 0;
+@@ -1222,10 +1299,28 @@
+     }
+ 
+     if (timeout) {
++#if defined(_WIN32)
++        err = StartWindowsTimeout(uc, timeout * 1000, &windowsTimeout);
++        if (err != UC_ERR_OK)
++        {
++            uc->nested_level--;
++            if (uc->nested_level == 0)
++            {
++                uc->emulation_done = true;
++                restore_jit_state(uc);
++            }
++            return err;
++        }
++#else
+         enable_emu_timer(uc, timeout * 1000); // microseconds -> nanoseconds
++#endif
+     }
+ 
+     uc->vm_start(uc);
++#if defined(_WIN32)
++    if (timeout)
++        FinishWindowsTimeout(&windowsTimeout);
++#endif
+ 
+     uc->nested_level--;
+ 
+@@ -1241,14 +1336,20 @@
+         restore_jit_state(uc);
+     }
+ 
++#if !defined(_WIN32)
+     if (timeout) {
+         // wait for the timer to finish
+         qemu_thread_join(&uc->timer);
+     }
++#endif
+ 
+     // We may be in a nested uc_emu_start and thus clear invalid_error
+     // once we are done.
+     err = uc->invalid_error;
++#if defined(_WIN32)
++    if (timeout && windowsTimeout.m_error != UC_ERR_OK)
++        err = windowsTimeout.m_error;
++#endif
+     uc->invalid_error = 0;
+     return err;
+ }
+--- /dev/null
++++ b/include/WindowsTimeout.h
+@@ -0,0 +1,17 @@
++#ifndef UNICORN_WINDOWS_TIMEOUT_H
++#define UNICORN_WINDOWS_TIMEOUT_H
++
++#include <windows.h>
++#include "unicorn/unicorn.h"
++
++struct WindowsTimeout
++{
++    struct uc_struct *m_processor;
++    HANDLE m_completionEvent;
++    HANDLE m_deadlineTimer;
++    HANDLE m_threadHandle;
++    volatile LONG m_finished;
++    uc_err m_error;
++};
++
++#endif

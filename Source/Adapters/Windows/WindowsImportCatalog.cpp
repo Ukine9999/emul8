@@ -15,7 +15,7 @@ namespace Emul8::Adapters::Windows
 
         [[nodiscard]] bool AddAddress(std::uint64_t baseAddress, std::uint64_t offset, std::uint64_t& result)
         {
-            if (offset > std::numeric_limits<std::uint64_t>::max() - baseAddress)
+            if (offset > (std::numeric_limits<std::uint64_t>::max)() - baseAddress)
                 return false;
 
             result = baseAddress + offset;

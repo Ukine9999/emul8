@@ -18,11 +18,21 @@ set(ZYDIS_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(ZYDIS_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(ZYDIS_BUILD_SHARED_LIB OFF CACHE BOOL "" FORCE)
 
+set(EMUL8_UNICORN_PATCH_COMMAND)
+if(WIN32)
+    find_package(Git REQUIRED)
+    set(EMUL8_UNICORN_PATCH_COMMAND
+        PATCH_COMMAND "${GIT_EXECUTABLE}" apply --ignore-whitespace
+            "${CMAKE_CURRENT_SOURCE_DIR}/Dependencies/Unicorn/WindowsTimeout.patch"
+    )
+endif()
+
 FetchContent_Declare(
     Unicorn
     GIT_REPOSITORY https://github.com/unicorn-engine/unicorn.git
     GIT_TAG 8028ec436f2d9376525352dd38ed9ed6b9f6be10
     GIT_SHALLOW TRUE
+    ${EMUL8_UNICORN_PATCH_COMMAND}
 )
 
 FetchContent_Declare(
